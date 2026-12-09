@@ -19,6 +19,13 @@ module module_mosaic_support
   public:: mosaic_warn_mess
   public:: mosaic_err_mess
   public:: mosaic_diag_mess
+
+  ! mosaic_warn_mess prints at most nwarn_print_max messages per process, so
+  ! that a long host-model run cannot fill its log files with warnings;
+  ! nwarn_total counts all of them
+  integer, parameter :: i8_warn = selected_int_kind(18)
+  integer(i8_warn), save, public :: nwarn_total = 0
+  integer, save, public :: nwarn_print_max = 200
   
   
 contains
@@ -39,7 +46,12 @@ contains
    !write(iulog,*) trim(str_to_prnt) !BALLI -comment out to avoid exxcessive warning messages
 #endif    
 #ifdef MOSAIC_BOX
-    call peg_message( lunerr, trim(str_to_prnt) )
+    nwarn_total = nwarn_total + 1
+    if (nwarn_total <= nwarn_print_max) then
+       call peg_message( lunerr, trim(str_to_prnt) )
+       if (nwarn_total == nwarn_print_max) call peg_message( lunerr, &
+            warn_str // 'no more warnings will be printed by this process' )
+    end if
 #endif    
     
   end subroutine mosaic_warn_mess
