@@ -1199,8 +1199,9 @@ contains
   subroutine check_aerosol_mass(ibin, jaerosolstate,jphase,aer,num_a, mass_dry_a )
 
     use module_data_mosaic_aero, only: nbin_a_max,naer,jtotal,no_aerosol,       &!Parameters
-         mass_cutoff, mw_aer_mac,                                               &!Parameters
+         mass_cutoff, mass_cutoff_partmc, mw_aer_mac,                           &!Parameters
          iso4_a,ino3_a,icl_a,imsa_a,ico3_a,ica_a,ina_a,inh4_a                       !TBD
+    use module_data_mosaic_main, only: m_partmc_mosaic
 
     implicit none
 
@@ -1214,7 +1215,7 @@ contains
 
     !Local variables
     integer iaer
-    real(r8) :: drymass, aer_H
+    real(r8) :: drymass, aer_H, cutoff
 
     mass_dry_a(ibin) = 0.0
 
@@ -1237,7 +1238,15 @@ contains
     drymass = mass_dry_a(ibin)                      ! ng/m^3(air)
     mass_dry_a(ibin) = mass_dry_a(ibin)*1.e-15      ! g/cc(air)
 
-    if(drymass .lt. mass_cutoff)then                        ! bin mass is too small
+    if (m_partmc_mosaic > 0) then
+       cutoff = mass_cutoff_partmc
+    else
+       cutoff = mass_cutoff
+    endif
+
+    ! bin mass is too small, or zero (a bin without dry mass has no size or
+    ! composition and would give divisions by zero later)
+    if(drymass .lt. cutoff .or. drymass .le. 0.0_r8)then
        jaerosolstate(ibin) = no_aerosol
        jphase(ibin) = 0
        if(drymass .eq. 0.)num_a(ibin) = 0.0

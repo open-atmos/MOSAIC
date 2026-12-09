@@ -91,6 +91,13 @@ module module_data_mosaic_aero
   integer, parameter :: d_mdrh_DIM2    = 4      !BSINGH - Number of entities in d_MDRH 2nd dimension
   !     real(r8), parameter :: mass_cutoff = 1.e-3	! ng/m^3
   real(r8), parameter :: mass_cutoff = 1.e-6	! new value on 02-mar-2010
+  ! the same cutoff when MOSAIC is coupled to PartMC (m_partmc_mosaic > 0):
+  ! a "bin" is then one computational particle, whose mass concentration
+  ! (ng/m^3) is the particle mass times its number concentration and can be
+  ! arbitrarily small (a new particle, a particle with a small weight). A
+  ! positive cutoff would switch the chemistry off for such particles for
+  ! good, so that they never grow. Bins with zero dry mass are still skipped.
+  real(r8), parameter :: mass_cutoff_partmc = 0.0_r8
   
   real(r8), parameter :: density_min_allow = 1.0	! minimum allowed density (g/cc)
   real(r8), parameter :: density_max_allow = 3.0	! maximum allowed density (g/cc)
