@@ -2393,9 +2393,14 @@ contains
     endif
 
     ! remove negative concentrations, if any
-    !      do iaer = 1, naer
-    !        aer(iaer,jp,ibin) = max(0.0d0, aer(iaer,jp,ibin))    ! EFFI
-    !      enddo
+    ! MPAS-PartMC: this was commented out in v2 (EFFI); MOSAIC v1 has it.  MESA_PTC
+    ! sets aer(liquid) = aer(total) - aer(solid), which can be negative.  With a
+    ! negative liquid Ca or SO4, form_caso4 below gave a negative CaSO4 and the
+    ! "transfer to the solid phase" then made aer(solid) of Ca and SO4 negative
+    ! and created the same amount of the other ion in the liquid phase.
+    do iaer = 1, naer
+       aer(iaer,jp,ibin) = max(0.0d0, aer(iaer,jp,ibin))
+    enddo
 
 
     ! first transfer caso4 from liquid to solid phase (caco3 should not be present here)
@@ -3370,7 +3375,9 @@ contains
     real(r8), intent(inout), dimension(naer) :: store
     real(r8), intent(inout), dimension(nelectrolyte,3,nbin_a_max) :: electrolyte
 
-    electrolyte(jcaso4,jp,ibin) = min(store(ica_a),store(iso4_a))
+    ! MPAS-PartMC: never a negative amount (form_caso4 is the first to use the
+    ! Ca and SO4 amounts, which may come in negative)
+    electrolyte(jcaso4,jp,ibin) = max(0.d0, min(store(ica_a),store(iso4_a)))
     store(ica_a)  = ( (store(ica_a)) -   &
          (electrolyte(jcaso4,jp,ibin)) )
     store(iso4_a) = ( (store(iso4_a)) -   &
