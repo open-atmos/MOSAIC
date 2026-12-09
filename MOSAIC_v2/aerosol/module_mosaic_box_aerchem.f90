@@ -1423,8 +1423,8 @@ contains
     use module_data_mosaic_constants,  only : piover6,  third
     use module_data_mosaic_aero,  only : nbin_a_max, naer, no_aerosol, jtotal,       &!Parameters
          inh4_a, ina_a, ica_a, ico3_a, imsa_a, icl_a, ino3_a, iso4_a,                &
-         mosaic_vars_aa_type                                                     !TBD
-    use module_data_mosaic_asecthp, only: lunerr
+         mosaic_vars_aa_type, ndiag_negative_voldry                              !TBD
+    use module_mosaic_support, only: mosaic_diag_mess
 
     implicit none
 
@@ -1443,6 +1443,7 @@ contains
     integer iaer
     real(r8) :: num_at_dlo, num_at_dhi
     real(r8) :: aer_H
+    character(len=200) :: tmp_str
 
 
     vol_dry_a(ibin)  = 0.0          ! initialize to 0.0
@@ -1472,12 +1473,19 @@ contains
     
     mosaic_vars_aa%f_mos_fail = -1
     if(vol_dry_a(ibin)<0.0_r8) then
-       write(lunerr,*)'mosaic conform_aerosol_size EXITING due to negative vol_dry_a(',ibin,')=', &
-          vol_dry_a(ibin), mosaic_vars_aa%it_mosaic, mosaic_vars_aa%hostgridinfo(1:3)
-       mosaic_vars_aa%f_mos_fail = 1
+       ! this used to set f_mos_fail = 1, which stopped the program in
+       ! aerchemistry. Negative species amounts are set to zero in ASTEM
+       ! (check_astem_negative), so this should not happen; if it does, count
+       ! it, set the volume to zero and leave the diameter unchanged
+       write(tmp_str,*)'conform_aerosol_size: negative vol_dry_a(',ibin,')=', &
+          vol_dry_a(ibin), ' set to zero'
+       call mosaic_diag_mess( ndiag_negative_voldry, trim(adjustl(tmp_str)) )
+       vol_dry_a(ibin) = 0.0_r8
        return
     endif
-    Dp_dry_a(ibin) = (vol_dry_a(ibin)/(piover6*num_a(ibin)))**third
+    if(num_a(ibin) .gt. 0.0_r8) then
+       Dp_dry_a(ibin) = (vol_dry_a(ibin)/(piover6*num_a(ibin)))**third
+    endif
 
     return
   end subroutine conform_aerosol_size

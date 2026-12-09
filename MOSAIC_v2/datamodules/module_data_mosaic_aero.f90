@@ -96,6 +96,18 @@ module module_data_mosaic_aero
   real(r8), parameter :: density_max_allow = 3.0	! maximum allowed density (g/cc)
   real(r8), parameter :: ah2o_max = 0.99                ! maximum water activity allowed in aerosol water uptake calculations
 
+  ! Counts of conditions that MOSAIC recovers from and that used to stop the
+  ! program (a stop is not acceptable inside a host model running under MPI).
+  ! They accumulate over the whole run, per process, and the host model may read
+  ! and report them. Nothing in the chemistry reads them. A message is printed
+  ! for the first ndiag_print_max events of each kind (see mosaic_diag_mess).
+  integer, parameter :: i8_diag = selected_int_kind(18)
+  integer(i8_diag), save :: ndiag_astem_stepcap    = 0  ! ASTEM calls stopped at nmax_ASTEM internal steps
+  integer(i8_diag), save :: ndiag_zero_water       = 0  ! liquid or mixed bins found with zero water, treated as solid
+  integer(i8_diag), save :: ndiag_astem_negative   = 0  ! negative gas or aerosol values set to zero in ASTEM
+  integer(i8_diag), save :: ndiag_negative_voldry  = 0  ! bins with negative dry volume in conform_aerosol_size
+  integer, save :: ndiag_print_max = 10
+
   ! note - purpose of this data structure is to simplify passing new variables 
   !        into and out of the many mosaic routines
   type :: mosaic_vars_aa_type
