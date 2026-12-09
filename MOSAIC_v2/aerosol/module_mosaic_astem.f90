@@ -333,7 +333,7 @@ end subroutine ASTEM
            if (m <= 2 .and. ndetail < 100) then
               ndetail = ndetail + 1
               write(*,'(a,i2,a,i3,a,i2,a,i6,a,es12.4,a,3es12.4)') 'MOSAIC negative detail: checkpoint ', n, &
-                 ' aer ', iaer, ' phase ', j, ' bin ', ibin, ' value ', tmpa, ' tot/sol/liq ', aer(iaer,1:3,ibin)
+                 ' aer ', iaer, ' phase ', j, ' bin ', ibin, ' value ', tmpa, ' sol/liq/tot ', aer(iaer,1:3,ibin)
            end if
            if (fix_astem_negative > 0) aer(iaer,j,ibin) = 0.0_r8
         end do
