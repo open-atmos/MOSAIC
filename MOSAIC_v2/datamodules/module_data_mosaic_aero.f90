@@ -107,6 +107,8 @@ module module_data_mosaic_aero
   integer(i8_diag), save :: ndiag_astem_negative   = 0  ! negative gas or aerosol values set to zero in ASTEM
   integer(i8_diag), save :: ndiag_negative_voldry  = 0  ! bins with negative dry volume in conform_aerosol_size
   integer(i8_diag), save :: ndiag_massbal          = 0  ! calls with an overall mass balance error above the tolerances
+  integer(i8_diag), save :: ndiag_gas_dlsodes_fail = 0  ! gas-phase steps where DLSODES failed and DLSODE was used
+  integer(i8_diag), save :: ndiag_gas_fail         = 0  ! gas-phase steps where DLSODE failed too: gases left unchanged
   integer, save :: ndiag_print_max = 10
 
   ! note - purpose of this data structure is to simplify passing new variables 

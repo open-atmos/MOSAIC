@@ -205,6 +205,8 @@ readinputfile.o:             module_pmcmos_init.o  $(DATAMODU)
 
 module_mosaic_ext.o:       module_mosaic_support.o $(DATAMODU)
 
+gasintegrator.o:           module_mosaic_support.o $(DATAMODU)
+
 module_mosaic_astem.o:	     module_mosaic_ext.o module_mosaic_support.o module_print_aer.o $(DATAMODU)
 
 module_mosaic_box_aerchem.o: module_mosaic_astem.o module_mosaic_ext.o module_mosaic_lsode.o $(DATAMODU)
