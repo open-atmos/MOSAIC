@@ -1068,6 +1068,7 @@ contains
     use module_data_mosaic_aero, only: ngas_aerchtot, naer, nbin_a_max, jtotal, &!Parameters
          mYES, mNO,                                                             &!Parameters
          nbin_a, overall_massbal_atoler, overall_massbal_rtoler,                &!Input
+         ndiag_massbal, ndiag_print_max,                                        &
          ih2so4_g, ihno3_g, ihcl_g, inh3_g, ilim2_g,                            &
          iso4_a, ino3_a, icl_a, inh4_a, ina_a, ica_a, ilim2_a,                  &!TBD
          mw_aer_mac, mosaic_vars_aa_type
@@ -1160,7 +1161,10 @@ contains
     if( reldiff_max .gt. overall_massbal_rtoler .and. &
         diff_max    .gt. overall_massbal_atoler ) then
 
-       if (mosaic_vars_aa%it_mosaic <= 48) then
+       ! counted for the whole run; printed for the first ndiag_print_max
+       ! cases only (a host model may call with it_mosaic = 1 every time)
+       ndiag_massbal = ndiag_massbal + 1
+       if (mosaic_vars_aa%it_mosaic <= 48 .and. ndiag_massbal <= ndiag_print_max) then
           if(iprint_input .eq. mYES)then
              write(lunerr,'(a,i5,i10,a,4i5,a)') &
                   '*** overall_massbal_out - mbin, isteps_astem = ', mbin, isteps_ASTEM, &

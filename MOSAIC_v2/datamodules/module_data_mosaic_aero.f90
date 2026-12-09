@@ -106,6 +106,7 @@ module module_data_mosaic_aero
   integer(i8_diag), save :: ndiag_zero_water       = 0  ! liquid or mixed bins found with zero water, treated as solid
   integer(i8_diag), save :: ndiag_astem_negative   = 0  ! negative gas or aerosol values set to zero in ASTEM
   integer(i8_diag), save :: ndiag_negative_voldry  = 0  ! bins with negative dry volume in conform_aerosol_size
+  integer(i8_diag), save :: ndiag_massbal          = 0  ! calls with an overall mass balance error above the tolerances
   integer, save :: ndiag_print_max = 10
 
   ! note - purpose of this data structure is to simplify passing new variables 
