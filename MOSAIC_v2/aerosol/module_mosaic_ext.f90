@@ -1178,6 +1178,7 @@ contains
 
 
     mass_dry_a(ibin) = 0.0
+    vol_dry_a(ibin)  = 0.0   ! was not reset: the sum below started from the old value (in cc/cc)
 
     aer_H = (2.*aer(iso4_a,jtotal,ibin) +   &
          aer(ino3_a,jtotal,ibin) +   &
