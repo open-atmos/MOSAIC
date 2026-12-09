@@ -19,6 +19,9 @@ RANLIB = ranlib
 RANLIBFLAGS =
 
 
+# the dependencies below are not complete enough for a parallel build
+.NOTPARALLEL:
+
 #
 # Suffix rules
 #
@@ -229,8 +232,10 @@ $(MAIN):  $(DATAMODU)
 mosaic.x:  $(DATAMODU)  $(PMCMOS)  $(AEROSOL)  $(CLOUD)  $(GAS)  $(SOLVER)  $(MAIN)
 	$(COMPILER)  $(foptions)  -o $@  $(DATAMODU)  $(PMCMOS)  $(AEROSOL)  $(CLOUD)  $(GAS)  $(SOLVER)  $(MAIN)
 
+# the library does not contain the box-model main program (main.o)
 libmosaic.a: $(DATAMODU)  $(PMCMOS)  $(AEROSOL)  $(CLOUD)  $(GAS)  $(SOLVER)  $(MAIN)
-	$(AR) $(ARFLAGS) $@ $(DATAMODU)  $(PMCMOS)  $(AEROSOL)  $(CLOUD)  $(GAS)  $(SOLVER)  $(MAIN)
+	$(RM) -f $@
+	$(AR) $(ARFLAGS) $@ $(DATAMODU)  $(PMCMOS)  $(AEROSOL)  $(CLOUD)  $(GAS)  $(SOLVER)  $(filter-out main.o,$(MAIN))
 	$(RANLIB) $(RANLIBFLAGS) $@
 
 clean:
