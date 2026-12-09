@@ -282,6 +282,7 @@ end subroutine ASTEM
   character(len = 100) :: tmp_str
   integer  :: iaer, ibin, igas, j, m
   real(r8) :: tmpa
+  integer, save :: ndetail = 0   ! MPAS-PartMC: details of the first values below -1e-10
 
   if ( n<1 .or. n>4 ) then
      write(tmp_str,'(/a,i10/)') '*** check_astem_negative fatal error, n =', n
@@ -304,6 +305,10 @@ end subroutine ASTEM
         m = 5
      end if
      xnerr_astem_negative(m,n) = xnerr_astem_negative(m,n) + 1.0_r8
+     if (m <= 2 .and. ndetail < 100) then
+        ndetail = ndetail + 1
+        write(*,'(a,i2,a,i4,a,es12.4)') 'MOSAIC negative detail: checkpoint ', n, ' gas ', igas, ' value ', tmpa
+     end if
      if (fix_astem_negative > 0) gas(igas) = 0.0_r8
   end do
 
@@ -325,6 +330,11 @@ end subroutine ASTEM
               m = 5
            end if
            xnerr_astem_negative(m,n) = xnerr_astem_negative(m,n) + 1.0_r8
+           if (m <= 2 .and. ndetail < 100) then
+              ndetail = ndetail + 1
+              write(*,'(a,i2,a,i3,a,i2,a,i6,a,es12.4,a,3es12.4)') 'MOSAIC negative detail: checkpoint ', n, &
+                 ' aer ', iaer, ' phase ', j, ' bin ', ibin, ' value ', tmpa, ' tot/sol/liq ', aer(iaer,1:3,ibin)
+           end if
            if (fix_astem_negative > 0) aer(iaer,j,ibin) = 0.0_r8
         end do
      enddo
