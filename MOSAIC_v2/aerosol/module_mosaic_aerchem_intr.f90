@@ -21,6 +21,7 @@
        m_partmc_mosaic, ntot_max, ntot_used
   use module_data_mosaic_aero, only : &
        mosaic_vars_aa_type, &
+       v1like_no_nonelectrolyte_water, &
        dens_aer_mac, &
        ibc_a, ioc_a, ilim2_a, ioin_a, &
        mw_aer_mac, mw_comp_a, msectional, msize_framework, &
@@ -82,6 +83,7 @@
   kappa_nonelectro(ioc_a  ) = 0.0001  ! previously kappa_bc  = 0.0001
   kappa_nonelectro(ilim2_a) = 0.1     ! previously kappa_soa = 0.1
   kappa_nonelectro(ioin_a ) = 0.06    ! previously kappa_oin = 0.06
+  if (v1like_no_nonelectrolyte_water) kappa_nonelectro(:) = 0.0_r8
 
 
   ! for box model
