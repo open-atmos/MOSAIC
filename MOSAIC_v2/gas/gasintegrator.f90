@@ -3,8 +3,9 @@
       use module_data_mosaic_boxmod
       use module_data_mosaic_gas
       use module_data_mosaic_aero, only: ndiag_gas_dlsodes_fail,   &
-                                         ndiag_gas_fail
-      use module_mosaic_support, only: mosaic_diag_mess
+                                         ndiag_gas_fail,           &
+                                         mosaic_box_err_gas_fail
+      use module_mosaic_support, only: mosaic_diag_mess, mosaic_flag_box
 
       implicit none
 
@@ -82,6 +83,7 @@
         write(tmp_str,'(a,i4,a)')'DLSODE failed too, istate =',istate,   &
           ': gas-phase chemistry skipped for this step'
         call mosaic_diag_mess( ndiag_gas_fail, trim(tmp_str) )
+        call mosaic_flag_box( mosaic_box_err_gas_fail )
         call MapGasSpecies(stot,0)	! map cnn into stot
         endif
 !

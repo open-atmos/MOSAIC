@@ -22,11 +22,11 @@ contains
          nrxn_aer_sl, nsalt, MDRH_T_NUM, jsulf_poor_NUM, jsulf_rich_NUM,                  &!Parameters
          inh4_a, ina_a, ica_a, ico3_a, imsa_a, icl_a, ino3_a, iso4_a,                     & ! TBD
          a_zsr,  b_zsr,  aw_min,                                                          &! RAZ added a_zsr,  b_zsr,  aw_min
-         mosaic_vars_aa_type
+         mosaic_vars_aa_type, mosaic_bin_err_kelvin
 
     use module_data_mosaic_asecthp, only: lunerr
 
-    use module_mosaic_support, only: mosaic_err_mess
+    use module_mosaic_support, only: mosaic_err_mess, mosaic_warn_mess, mosaic_flag_bin
 
 
     implicit none
@@ -417,8 +417,15 @@ contains
        goto 10
     end if
 
-    write(tmp_str,'(a,3i10)') 'mosaic aer_pha_sta iter_kelv fatal err 1', ibin, iter_kelvin, iter_kelvin_state
-    call mosaic_err_mess( tmp_str )   ! write message then abort
+    ! iter_kelvin_state has a value that the code above does not handle. This
+    ! used to stop the program. Now the bin is reported to the host model and
+    ! the current value is kept (state 305 is not one of the states below
+    ! that choose among the bisection points, which may not be set)
+    write(tmp_str,'(a,3i10)') 'mosaic aer_pha_sta iter_kelv bad state', ibin, iter_kelvin, iter_kelvin_state
+    call mosaic_warn_mess( tmp_str )
+    call mosaic_flag_bin( ibin, mosaic_bin_err_kelvin )
+    iter_kelvin_state = 305
+    goto 90
 
 
     ! kelvin iterations completed

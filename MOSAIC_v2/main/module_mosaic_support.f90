@@ -19,6 +19,9 @@ module module_mosaic_support
   public:: mosaic_warn_mess
   public:: mosaic_err_mess
   public:: mosaic_diag_mess
+  public:: mosaic_status_reset
+  public:: mosaic_flag_bin
+  public:: mosaic_flag_box
 
   ! mosaic_warn_mess prints at most nwarn_print_max messages per process, so
   ! that a long host-model run cannot fill its log files with warnings;
@@ -76,6 +79,55 @@ contains
     end if
 
   end subroutine mosaic_diag_mess
+
+
+!----------------------------------------------------------------------
+  subroutine mosaic_status_reset()
+    !Purpose: Clear mosaic_bin_status and mosaic_box_status at the start of a
+    !         call to IntegrateChemistry, allocating mosaic_bin_status (or
+    !         reallocating it if nbin_a_max has grown)
+
+    use module_data_mosaic_aero, only: nbin_a_max, mosaic_bin_status, &
+         mosaic_box_status
+
+    if (allocated(mosaic_bin_status)) then
+       if (size(mosaic_bin_status) < nbin_a_max) deallocate(mosaic_bin_status)
+    end if
+    if (.not. allocated(mosaic_bin_status)) allocate(mosaic_bin_status(nbin_a_max))
+    mosaic_bin_status(:) = 0
+    mosaic_box_status = 0
+
+  end subroutine mosaic_status_reset
+
+
+!----------------------------------------------------------------------
+  subroutine mosaic_flag_bin(ibin, bit)
+    !Purpose: Record condition bit (a mosaic_bin_err_* value) for bin ibin.
+    !         Nothing is recorded if the host model does not call
+    !         mosaic_status_reset (through IntegrateChemistry)
+
+    use module_data_mosaic_aero, only: mosaic_bin_status
+
+    integer, intent(in) :: ibin, bit
+
+    if (.not. allocated(mosaic_bin_status)) return
+    if (ibin < 1 .or. ibin > size(mosaic_bin_status)) return
+    mosaic_bin_status(ibin) = ior(mosaic_bin_status(ibin), bit)
+
+  end subroutine mosaic_flag_bin
+
+
+!----------------------------------------------------------------------
+  subroutine mosaic_flag_box(bit)
+    !Purpose: Record condition bit (a mosaic_box_err_* value) for the box
+
+    use module_data_mosaic_aero, only: mosaic_box_status
+
+    integer, intent(in) :: bit
+
+    mosaic_box_status = ior(mosaic_box_status, bit)
+
+  end subroutine mosaic_flag_box
 
 
 !----------------------------------------------------------------------

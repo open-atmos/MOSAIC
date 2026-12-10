@@ -9,6 +9,7 @@ subroutine IntegrateChemistry( it,    & !intent-ins
                                       pr_atm, rh, te, cair_molm3
 
   use module_mosaic_aerdynam_intr,  only: aerosoldynamics
+  use module_mosaic_support,  only: mosaic_status_reset
 
   implicit none
 
@@ -23,6 +24,10 @@ subroutine IntegrateChemistry( it,    & !intent-ins
   !Local Variables
   real(r8) :: cair_mol_m3
   real(r8) :: t_in, t_out
+
+  ! clear the status flags (mosaic_bin_status, mosaic_box_status) that the
+  ! host model may read after this call
+  call mosaic_status_reset()
 
   t_in = told_sec
   t_out= tcur_sec

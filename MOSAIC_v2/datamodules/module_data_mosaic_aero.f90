@@ -111,6 +111,26 @@ module module_data_mosaic_aero
   integer(i8_diag), save :: ndiag_gas_fail         = 0  ! gas-phase steps where DLSODE failed too: gases left unchanged
   integer, save :: ndiag_print_max = 10
 
+  ! Status of the last call to IntegrateChemistry, for the host model to act
+  ! on (for example, PartMC can remove a particle that MOSAIC flagged). Each
+  ! value is 0 if nothing went wrong, otherwise the ior() of the bits below.
+  ! IntegrateChemistry resets them at the start of each call (see
+  ! mosaic_status_reset in module_mosaic_support).
+  !
+  ! mosaic_bin_status(ibin): conditions in one bin, each of which used to stop
+  ! the program and is now recovered from as described:
+  integer, parameter :: mosaic_bin_err_zero_water = 1  ! liquid or mixed bin with zero water: treated as solid
+  integer, parameter :: mosaic_bin_err_negative_voldry = 2  ! negative dry volume: set to zero
+  integer, parameter :: mosaic_bin_err_negative_aer = 4  ! negative amount in ASTEM, more than 1e-6 of the bin total: set to zero
+  integer, parameter :: mosaic_bin_err_kelvin = 8  ! Kelvin iteration in an unexpected state: best value so far used
+  integer, allocatable, save :: mosaic_bin_status(:)
+  !
+  ! mosaic_box_status: conditions that are not tied to one bin:
+  integer, parameter :: mosaic_box_err_astem_stepcap = 1  ! ASTEM stopped at nmax_astem steps before the end of the time step
+  integer, parameter :: mosaic_box_err_gas_fail = 2  ! gas-phase integration failed: gases unchanged for this step
+  integer, parameter :: mosaic_box_err_negative_gas = 4  ! negative gas amount in ASTEM (below -1e-10 nmol/m3): set to zero
+  integer, save :: mosaic_box_status = 0
+
   ! note - purpose of this data structure is to simplify passing new variables 
   !        into and out of the many mosaic routines
   type :: mosaic_vars_aa_type
