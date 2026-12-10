@@ -91,6 +91,14 @@ module module_data_mosaic_aero
   integer, parameter :: d_mdrh_DIM2    = 4      !BSINGH - Number of entities in d_MDRH 2nd dimension
   !     real(r8), parameter :: mass_cutoff = 1.e-3	! ng/m^3
   real(r8), parameter :: mass_cutoff = 1.e-6	! new value on 02-mar-2010
+
+  ! Switch for comparisons with older MOSAIC versions (e.g. the compdyn
+  ! MOSAIC v1 used by PartMC), in which only electrolytes take up water.
+  ! .false. (default): water uptake by BC, OC, LIM2 and OIN with the
+  !    kappa_nonelectro values set in aerchemistry (this version's behaviour)
+  ! .true.: kappa_nonelectro = 0 for all species
+  ! A host model can set it at any time before a call to MOSAIC.
+  logical, save :: v1like_no_nonelectrolyte_water = .false.
   
   real(r8), parameter :: density_min_allow = 1.0	! minimum allowed density (g/cc)
   real(r8), parameter :: density_max_allow = 3.0	! maximum allowed density (g/cc)
