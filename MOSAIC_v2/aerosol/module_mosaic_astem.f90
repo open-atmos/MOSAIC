@@ -3781,6 +3781,11 @@ subroutine ASTEM_secondary_organics(dtchem, jaerosolstate,sfc_a,Heff,           
   parameter(nsteps_max = 400)
   real(r8) :: dtmax, t_new, t_old, t_out
   real(r8) :: sum1, sum2
+  ! relative driving force of each soa species in each bin: set by
+  ! ASTEM_flux_soa, used by ASTEM_dtmax_soa
+  real(r8), dimension(ngas_volatile,nbin_a_max) :: phi_volatile_o
+
+  phi_volatile_o(:,:) = 0.0_r8
   
  
   ! initialize time
@@ -3808,7 +3813,8 @@ subroutine ASTEM_secondary_organics(dtchem, jaerosolstate,sfc_a,Heff,           
   do 501 ibin = 1, nbin_a
      if (jaerosolstate(ibin) .eq. no_aerosol) goto 501
      
-     call ASTEM_flux_soa(ibin,sfc_a,Heff,integrate,aer,gas,sat_soa,ieqblm_soa)
+     call ASTEM_flux_soa(ibin,sfc_a,Heff,integrate,aer,gas,sat_soa,ieqblm_soa, &
+          phi_volatile_o)
      
 501 continue
   if(ieqblm_soa .eq. mYES)goto 30 ! all bins have reached equilibrium
@@ -3817,7 +3823,7 @@ subroutine ASTEM_secondary_organics(dtchem, jaerosolstate,sfc_a,Heff,           
   
   
 ! calculate maximum possible internal time-step
-11 call ASTEM_dtmax_soa(dtchem, dtmax, phi_volatile_l,integrate,kg)
+11 call ASTEM_dtmax_soa(dtchem, dtmax, phi_volatile_o,integrate,kg)
   t_new = t_old + dtmax	! update time
   if(t_new .gt. t_out)then	! check if the new time step is too large
      dtmax = t_out - t_old
@@ -3896,7 +3902,8 @@ end subroutine ASTEM_secondary_organics
 ! author: Rahul A. Zaveri
 ! update: apr 2005
 !-----------------------------------------------------------------------
-subroutine ASTEM_flux_soa(ibin,sfc_a,Heff,integrate,aer,gas,sat_soa,ieqblm_soa)		! TOUCH
+subroutine ASTEM_flux_soa(ibin,sfc_a,Heff,integrate,aer,gas,sat_soa,ieqblm_soa, &
+     phi_volatile_o)		! TOUCH
 
   use module_data_mosaic_aero, only: r8, ngas_aerchtot, ngas_volatile, &
        nbin_a_max,naer,mNO,jtotal, rtol_eqb_ASTEM,                     &
@@ -3912,10 +3919,11 @@ subroutine ASTEM_flux_soa(ibin,sfc_a,Heff,integrate,aer,gas,sat_soa,ieqblm_soa)	
   real(r8), intent(inout), dimension(ngas_volatile) :: sfc_a, sat_soa
   real(r8), intent(inout), dimension(ngas_volatile,nbin_a_max) :: Heff
   real(r8), intent(inout), dimension(naer,3,nbin_a_max) :: aer
+  real(r8), intent(inout), dimension(ngas_volatile,nbin_a_max) :: phi_volatile_o
   ! local variables
   integer iv, jp
   real(r8) :: dum, sum_dum, sum_soa, small_oc
-  real(r8), dimension(ngas_volatile,ibin:ibin) :: df_gas_o,flux_o,phi_volatile_o  ! only column ibin is used
+  real(r8), dimension(ngas_volatile,ibin:ibin) :: df_gas_o,flux_o  ! only column ibin is used
 
   small_oc  = 1.e-15		! ng/m^3
   
@@ -3998,11 +4006,15 @@ end subroutine ASTEM_flux_soa
 ! author: Rahul A. Zaveri
 ! update: apr 2005
 !-----------------------------------------------------------------------
-subroutine ASTEM_dtmax_soa(dtchem, dtmax, phi_volatile_l,integrate,kg)		! TOUCH
+subroutine ASTEM_dtmax_soa(dtchem, dtmax, phi_volatile_o,integrate,kg)		! TOUCH
+!
+! phi_volatile_o is the relative driving force of the soa species, from
+! ASTEM_flux_soa. This routine used to be given phi_volatile_l, which is
+! never set for the soa species, so the step did not depend on the state.
 
   use module_data_mosaic_aero, only: r8, ngas_aerchtot, ngas_volatile, &
        nbin_a_max,jtotal,mYES, alpha_astem,nbin_a,                     &
-       isoa_first
+       isoa_first, nmax_ASTEM
   
   
   ! subr arguments
@@ -4010,7 +4022,7 @@ subroutine ASTEM_dtmax_soa(dtchem, dtmax, phi_volatile_l,integrate,kg)		! TOUCH
   
   real(r8), intent(in)  :: dtchem
   real(r8), intent(out) :: dtmax
-  real(r8), intent(inout), dimension(ngas_volatile,nbin_a_max) :: phi_volatile_l
+  real(r8), intent(in), dimension(ngas_volatile,nbin_a_max) :: phi_volatile_o
   real(r8), intent(inout), dimension(ngas_aerchtot,nbin_a_max) :: kg      
   
   ! local variables
@@ -4037,7 +4049,7 @@ subroutine ASTEM_dtmax_soa(dtchem, dtmax, phi_volatile_l,integrate,kg)		! TOUCH
      do ibin = 1, nbin_a
         if(integrate(iv,jtotal,ibin) .eq. mYES)then
            sum_kg_phi = sum_kg_phi +   &
-                abs(phi_volatile_l(iv,ibin))*kg(iv,ibin)
+                abs(phi_volatile_o(iv,ibin))*kg(iv,ibin)
         endif
      enddo
      
@@ -4050,6 +4062,9 @@ subroutine ASTEM_dtmax_soa(dtchem, dtmax, phi_volatile_l,integrate,kg)		! TOUCH
 
 
   dtmax = min(h_gas, h_sub_max)
+  ! at most nmax_ASTEM substeps, as in the inorganic ASTEM loop (the soa loop
+  ! has no step cap; its update is semi-implicit Euler, stable for any step)
+  dtmax = max(dtmax, dtchem/real(nmax_ASTEM, r8))
   
   
   if(dtmax .le. 1.0e-10)then
