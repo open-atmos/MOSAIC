@@ -1,7 +1,7 @@
 #######################################################################
 #
 # Builds libmosaic.a and the module files, for linking MOSAIC into a
-# host model (PartMC, MPAS-PartMC). Does the same as compile.sh, without
+# host model such as PartMC. Does the same as compile.sh, without
 # the box-model executable and with any Fortran compiler:
 #
 #   make -f Makefile.lib                      # gfortran
