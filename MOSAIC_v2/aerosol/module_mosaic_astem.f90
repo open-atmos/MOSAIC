@@ -1,7 +1,8 @@
   module module_mosaic_astem
 
 
-  use module_mosaic_support, only: mosaic_warn_mess, mosaic_err_mess, mosaic_diag_mess
+  use module_mosaic_support, only: mosaic_warn_mess, mosaic_err_mess, mosaic_diag_mess, &
+       mosaic_flag_bin, mosaic_flag_box
   use module_data_mosaic_kind, only: r8
 
   implicit none
@@ -272,7 +273,8 @@ end subroutine ASTEM
 !    xnerr_astem_negative is incremented
 !    gas/aer value is set to 0.0
 !
-  use module_data_mosaic_aero, only: naer, nbin_a, nbin_a_max, ngas_aerchtot
+  use module_data_mosaic_aero, only: naer, nbin_a, nbin_a_max, ngas_aerchtot, &
+       jtotal, mosaic_bin_err_negative_aer, mosaic_box_err_negative_gas
 
   integer,  intent(in)    :: n, fix_astem_negative
   real(r8), intent(inout) :: xnerr_astem_negative(5,4)
@@ -281,7 +283,7 @@ end subroutine ASTEM
 
   character(len = 100) :: tmp_str
   integer  :: iaer, ibin, igas, j, m
-  real(r8) :: tmpa
+  real(r8) :: tmpa, bin_total
   integer, save :: ndetail = 0   ! details of the first values below -1e-10
 
   if ( n<1 .or. n>4 ) then
@@ -309,10 +311,15 @@ end subroutine ASTEM
         ndetail = ndetail + 1
         write(*,'(a,i2,a,i4,a,es12.4)') 'MOSAIC negative detail: checkpoint ', n, ' gas ', igas, ' value ', tmpa
      end if
+     ! report values below -1e-10 nmol/m3 to the host model (smaller ones are
+     ! rounding error)
+     if (m <= 2) call mosaic_flag_box( mosaic_box_err_negative_gas )
      if (fix_astem_negative > 0) gas(igas) = 0.0_r8
   end do
 
   do ibin = 1, nbin_a
+     ! total amount in the bin, to tell rounding error from real errors
+     bin_total = sum(abs(aer(1:naer,jtotal,ibin)))
      do j = 1, 3
         do iaer = 1, naer
            tmpa = aer(iaer,j,ibin)
@@ -335,6 +342,10 @@ end subroutine ASTEM
               write(*,'(a,i2,a,i3,a,i2,a,i6,a,es12.4,a,3es12.4)') 'MOSAIC negative detail: checkpoint ', n, &
                  ' aer ', iaer, ' phase ', j, ' bin ', ibin, ' value ', tmpa, ' sol/liq/tot ', aer(iaer,1:3,ibin)
            end if
+           ! report the bin to the host model when the negative value is more
+           ! than 1e-6 of the bin total (smaller ones are rounding error)
+           if (-tmpa > 1.0e-6_r8*bin_total) &
+              call mosaic_flag_bin( ibin, mosaic_bin_err_negative_aer )
            if (fix_astem_negative > 0) aer(iaer,j,ibin) = 0.0_r8
         end do
      enddo
@@ -370,7 +381,7 @@ subroutine ASTEM_semi_volatiles( iprint_input,  dtchem, jaerosolstate,          
        nrxn_aer_sg, nrxn_aer_sl, nsalt, MDRH_T_NUM, jsulf_poor_NUM, jsulf_rich_NUM,    &
        jnh4cl, jnh4no3,                                                            &!TBD
        iso4_a, inh3_g, ihno3_g, ihcl_g,                                            & ! RAZ 2/2/2015: bugfix
-       mosaic_vars_aa_type, ndiag_astem_stepcap
+       mosaic_vars_aa_type, ndiag_astem_stepcap, mosaic_box_err_astem_stepcap
 
   use module_mosaic_ext, only: do_full_deliquescence,form_electrolytes
   
@@ -715,6 +726,7 @@ subroutine ASTEM_semi_volatiles( iprint_input,  dtchem, jaerosolstate,          
         write(tmp_str,'(a,i6,a,1p,e12.4,a,e12.4)') 'ASTEM internal steps exceeded', &
              mosaic_vars_aa%nmax_ASTEM, ', reached t =', t_old, ' of dtchem =', t_out
         call mosaic_diag_mess( ndiag_astem_stepcap, trim(tmp_str) )
+        call mosaic_flag_box( mosaic_box_err_astem_stepcap )
      endif
 
      if(iprint_input .eq. mYES)then
@@ -801,7 +813,8 @@ subroutine ASTEM_flux_zero_water(ibin, phi_nh4no3_s, phi_nh4cl_s, ieqblm_ASTEM, 
 
   use module_data_mosaic_aero, only: r8, nbin_a_max,                       &
        ngas_aerchtot, ngas_volatile, nelectrolyte, naer, nrxn_aer_sg,      &
-       all_solid, jsolid, ndiag_zero_water, mosaic_vars_aa_type
+       all_solid, jsolid, ndiag_zero_water, mosaic_vars_aa_type,           &
+       mosaic_bin_err_zero_water
 
   use module_mosaic_ext, only: adjust_solid_aerosol
 
@@ -830,6 +843,7 @@ subroutine ASTEM_flux_zero_water(ibin, phi_nh4no3_s, phi_nh4cl_s, ieqblm_ASTEM, 
   mosaic_vars_aa%zero_water_flag = .false.   ! handled here
   call mosaic_diag_mess( ndiag_zero_water, &
        'ASTEM: zero water in a liquid or mixed bin, treating the bin as solid' )
+  call mosaic_flag_bin( ibin, mosaic_bin_err_zero_water )
 
   jaerosolstate(ibin) = all_solid
   jphase(ibin)        = jsolid

@@ -1436,8 +1436,8 @@ contains
     use module_data_mosaic_constants,  only : piover6,  third
     use module_data_mosaic_aero,  only : nbin_a_max, naer, no_aerosol, jtotal,       &!Parameters
          inh4_a, ina_a, ica_a, ico3_a, imsa_a, icl_a, ino3_a, iso4_a,                &
-         mosaic_vars_aa_type, ndiag_negative_voldry                              !TBD
-    use module_mosaic_support, only: mosaic_diag_mess
+         mosaic_vars_aa_type, ndiag_negative_voldry, mosaic_bin_err_negative_voldry !TBD
+    use module_mosaic_support, only: mosaic_diag_mess, mosaic_flag_bin
 
     implicit none
 
@@ -1493,6 +1493,7 @@ contains
        write(tmp_str,*)'conform_aerosol_size: negative vol_dry_a(',ibin,')=', &
           vol_dry_a(ibin), ' set to zero'
        call mosaic_diag_mess( ndiag_negative_voldry, trim(adjustl(tmp_str)) )
+       call mosaic_flag_bin( ibin, mosaic_bin_err_negative_voldry )
        vol_dry_a(ibin) = 0.0_r8
        return
     endif
