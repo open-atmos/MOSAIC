@@ -282,7 +282,7 @@ end subroutine ASTEM
   character(len = 100) :: tmp_str
   integer  :: iaer, ibin, igas, j, m
   real(r8) :: tmpa
-  integer, save :: ndetail = 0   ! MPAS-PartMC: details of the first values below -1e-10
+  integer, save :: ndetail = 0   ! details of the first values below -1e-10
 
   if ( n<1 .or. n>4 ) then
      write(tmp_str,'(/a,i10/)') '*** check_astem_negative fatal error, n =', n
