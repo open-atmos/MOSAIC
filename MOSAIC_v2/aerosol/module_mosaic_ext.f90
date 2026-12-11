@@ -1336,7 +1336,7 @@ contains
           electrolyte(js,jsolid,ibin) = (   &
                (electrolyte(js,jsolid,ibin))  +   &
                (hsalt(js)) * (flux_sl(js)) )
-          ! MPAS-PartMC: a solid salt is never negative.  MESA_estimate_eleliquid
+          ! A solid salt is never negative.  MESA_estimate_eleliquid
           ! can give a negative eleliquid(js) (e.g. Na2SO4 = Na - SO4 in the
           ! sulfate-rich domain), then hsalt(js) < 0 and a precipitating salt
           ! (flux_sl > 0) lost solid, to below zero.
@@ -2398,7 +2398,7 @@ contains
     endif
 
     ! remove negative concentrations, if any
-    ! MPAS-PartMC: this was commented out in v2 (EFFI); MOSAIC v1 has it.  MESA_PTC
+    ! This was commented out in v2 (EFFI); MOSAIC v1 has it.  MESA_PTC
     ! sets aer(liquid) = aer(total) - aer(solid), which can be negative.  With a
     ! negative liquid Ca or SO4, form_caso4 below gave a negative CaSO4 and the
     ! "transfer to the solid phase" then made aer(solid) of Ca and SO4 negative
@@ -3380,7 +3380,7 @@ contains
     real(r8), intent(inout), dimension(naer) :: store
     real(r8), intent(inout), dimension(nelectrolyte,3,nbin_a_max) :: electrolyte
 
-    ! MPAS-PartMC: never a negative amount (form_caso4 is the first to use the
+    ! Never a negative amount (form_caso4 is the first to use the
     ! Ca and SO4 amounts, which may come in negative)
     electrolyte(jcaso4,jp,ibin) = max(0.d0, min(store(ica_a),store(iso4_a)))
     store(ica_a)  = ( (store(ica_a)) -   &
@@ -3405,7 +3405,7 @@ contains
     real(r8), intent(inout), dimension(naer) :: store
     real(r8), intent(inout), dimension(nelectrolyte,3,nbin_a_max) :: electrolyte
 
-    electrolyte(jcamsa2,jp,ibin) = max(0.d0, min(store(ica_a),0.5*store(imsa_a)))   ! MPAS-PartMC: never negative
+    electrolyte(jcamsa2,jp,ibin) = max(0.d0, min(store(ica_a),0.5*store(imsa_a)))   ! never negative
     store(ica_a)  = ( (store(ica_a)) -   &
          (electrolyte(jcamsa2,jp,ibin)) )
     store(imsa_a) = ( (store(imsa_a)) -   &
@@ -3818,7 +3818,7 @@ contains
     real(r8) :: store(naer)
 
     ! remove negative concentrations, if any
-    ! MPAS-PartMC: as in MOSAIC v1 (commented out in v2, EFFI), but only for the
+    ! As in MOSAIC v1 (commented out in v2, EFFI), but only for the
     ! solid and liquid phases: the total amounts are not changed here
     if(jp .ne. jtotal)then
        do i=1,naer
@@ -3983,7 +3983,7 @@ contains
     real(r8), intent(inout), dimension(naer) :: store(naer)
     real(r8), intent(inout), dimension(nelectrolyte,3,nbin_a_max) :: electrolyte
     electrolyte(jna2so4,jp,ibin) = max(0.d0, min(.5*store(ina_a),   &
-         store(iso4_a)))   ! MPAS-PartMC: never negative
+         store(iso4_a)))   ! never negative
     store(ina_a) =( (store(ina_a)) -   &
          (2.*electrolyte(jna2so4,jp,ibin)) )
     store(iso4_a)=( (store(iso4_a)) -   &
@@ -4008,7 +4008,7 @@ contains
     real(r8), intent(inout), dimension(nelectrolyte,3,nbin_a_max) :: electrolyte
 
     electrolyte(jnahso4,jp,ibin) = max(0.d0, min(store(ina_a),   &
-         store(iso4_a)))   ! MPAS-PartMC: never negative
+         store(iso4_a)))   ! never negative
     store(ina_a)  = ( (store(ina_a)) -   &
          (electrolyte(jnahso4,jp,ibin)) )
     store(iso4_a) = ( (store(iso4_a)) -   &
@@ -4032,7 +4032,7 @@ contains
     real(r8), intent(inout), dimension(nelectrolyte,3,nbin_a_max) :: electrolyte
 
     electrolyte(jnamsa,jp,ibin) = max(0.d0, min(store(ina_a),   &
-         store(imsa_a)))   ! MPAS-PartMC: never negative
+         store(imsa_a)))   ! never negative
     store(ina_a)  = ( (store(ina_a)) -   &
          (electrolyte(jnamsa,jp,ibin)) )
     store(imsa_a) = ( (store(imsa_a)) -   &
@@ -4055,7 +4055,7 @@ contains
     real(r8), intent(inout), dimension(naer) :: store
     real(r8), intent(inout), dimension(nelectrolyte,3,nbin_a_max) :: electrolyte
 
-    electrolyte(jnano3,jp,ibin)=max(0.d0, min(store(ina_a),store(ino3_a)))   ! MPAS-PartMC: never negative
+    electrolyte(jnano3,jp,ibin)=max(0.d0, min(store(ina_a),store(ino3_a)))   ! never negative
     store(ina_a)  = ( (store(ina_a)) -   &
          (electrolyte(jnano3,jp,ibin)) )
     store(ino3_a) = ( (store(ino3_a)) -   &
@@ -4078,7 +4078,7 @@ contains
     real(r8), intent(inout), dimension(naer) :: store
     real(r8), intent(inout), dimension(nelectrolyte,3,nbin_a_max) :: electrolyte
 
-    electrolyte(jcano3,jp,ibin) = max(0.d0, min(store(ica_a),0.5*store(ino3_a)))   ! MPAS-PartMC: never negative
+    electrolyte(jcano3,jp,ibin) = max(0.d0, min(store(ica_a),0.5*store(ino3_a)))   ! never negative
 
     store(ica_a)  = ( (store(ica_a)) -   &
          (electrolyte(jcano3,jp,ibin)) )
@@ -4103,7 +4103,7 @@ contains
     real(r8), intent(inout), dimension(naer) :: store
     real(r8), intent(inout), dimension(nelectrolyte,3,nbin_a_max) :: electrolyte
 
-    electrolyte(jcacl2,jp,ibin) = max(0.d0, min(store(ica_a),0.5*store(icl_a)))   ! MPAS-PartMC: never negative
+    electrolyte(jcacl2,jp,ibin) = max(0.d0, min(store(ica_a),0.5*store(icl_a)))   ! never negative
 
     store(ica_a)  = ( (store(ica_a)) -   &
          (electrolyte(jcacl2,jp,ibin)) )
@@ -4204,7 +4204,7 @@ contains
     real(r8), intent(inout), dimension(nelectrolyte,3,nbin_a_max) :: electrolyte
 
     electrolyte(jnh4so4,jp,ibin)= max(0.d0, min(.5*store(inh4_a),   &
-         store(iso4_a)))   ! MPAS-PartMC: never negative
+         store(iso4_a)))   ! never negative
     store(inh4_a)= ( (store(inh4_a)) -   &
          (2.*electrolyte(jnh4so4,jp,ibin)) )
     store(iso4_a)= ( (store(iso4_a)) -   &
@@ -4228,7 +4228,7 @@ contains
     real(r8), intent(inout), dimension(nelectrolyte,3,nbin_a_max) :: electrolyte
 
     electrolyte(jnh4hso4,jp,ibin) = max(0.d0, min(store(inh4_a),   &
-         store(iso4_a)))   ! MPAS-PartMC: never negative
+         store(iso4_a)))   ! never negative
     store(inh4_a)= ( (store(inh4_a)) -   &
          (electrolyte(jnh4hso4,jp,ibin)) )
     store(iso4_a)= ( (store(iso4_a)) -   &
@@ -4252,7 +4252,7 @@ contains
     real(r8), intent(inout), dimension(nelectrolyte,3,nbin_a_max) :: electrolyte
 
     electrolyte(jnh4msa,jp,ibin) = max(0.d0, min(store(inh4_a),   &
-         store(imsa_a)))   ! MPAS-PartMC: never negative
+         store(imsa_a)))   ! never negative
     store(inh4_a) = ( (store(inh4_a)) -   &
          (electrolyte(jnh4msa,jp,ibin)) )
     store(imsa_a) = ( (store(imsa_a)) -   &
@@ -4276,7 +4276,7 @@ contains
     real(r8), intent(inout), dimension(nelectrolyte,3,nbin_a_max) :: electrolyte
 
     electrolyte(jnh4cl,jp,ibin) = max(0.d0, min(store(inh4_a),   &
-         store(icl_a)))   ! MPAS-PartMC: never negative
+         store(icl_a)))   ! never negative
     store(inh4_a) = ( (store(inh4_a)) -   &
          (electrolyte(jnh4cl,jp,ibin)) )
     store(icl_a)  = ( (store(icl_a)) -   &
@@ -4300,7 +4300,7 @@ contains
     real(r8), intent(inout), dimension(nelectrolyte,3,nbin_a_max) :: electrolyte
 
     electrolyte(jnh4no3,jp,ibin) = max(0.d0, min(store(inh4_a),   &
-         store(ino3_a)))   ! MPAS-PartMC: never negative
+         store(ino3_a)))   ! never negative
     store(inh4_a) = ( (store(inh4_a)) -   &
          (electrolyte(jnh4no3,jp,ibin)) )
     store(ino3_a) = ( (store(ino3_a)) -   &
@@ -5358,7 +5358,7 @@ contains
     real(r8) :: store(naer)
 
     ! remove negative concentrations, if any
-    ! MPAS-PartMC: as in MOSAIC v1 (commented out in v2, EFFI), but only for the
+    ! As in MOSAIC v1 (commented out in v2, EFFI), but only for the
     ! solid and liquid phases: the total amounts are not changed here
     if(jp .ne. jtotal)then
        do i=1,naer
