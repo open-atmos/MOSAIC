@@ -91,10 +91,52 @@ module module_data_mosaic_aero
   integer, parameter :: d_mdrh_DIM2    = 4      !BSINGH - Number of entities in d_MDRH 2nd dimension
   !     real(r8), parameter :: mass_cutoff = 1.e-3	! ng/m^3
   real(r8), parameter :: mass_cutoff = 1.e-6	! new value on 02-mar-2010
+  ! the same cutoff when MOSAIC is coupled to PartMC (m_partmc_mosaic > 0):
+  ! a "bin" is then one computational particle, whose mass concentration
+  ! (ng/m^3) is the particle mass times its number concentration and can be
+  ! arbitrarily small (a new particle, a particle with a small weight). A
+  ! positive cutoff would switch the chemistry off for such particles for
+  ! good, so that they never grow. Bins with zero dry mass are still skipped.
+  real(r8), parameter :: mass_cutoff_partmc = 0.0_r8
   
   real(r8), parameter :: density_min_allow = 1.0	! minimum allowed density (g/cc)
   real(r8), parameter :: density_max_allow = 3.0	! maximum allowed density (g/cc)
   real(r8), parameter :: ah2o_max = 0.99                ! maximum water activity allowed in aerosol water uptake calculations
+
+  ! Counts of conditions that MOSAIC recovers from and that used to stop the
+  ! program (a stop is not acceptable inside a host model running under MPI).
+  ! They accumulate over the whole run, per process, and the host model may read
+  ! and report them. Nothing in the chemistry reads them. A message is printed
+  ! for the first ndiag_print_max events of each kind (see mosaic_diag_mess).
+  integer, parameter :: i8_diag = selected_int_kind(18)
+  integer(i8_diag), save :: ndiag_astem_stepcap    = 0  ! ASTEM calls stopped at nmax_ASTEM internal steps
+  integer(i8_diag), save :: ndiag_zero_water       = 0  ! liquid or mixed bins found with zero water, treated as solid
+  integer(i8_diag), save :: ndiag_astem_negative   = 0  ! negative gas or aerosol values set to zero in ASTEM
+  integer(i8_diag), save :: ndiag_negative_voldry  = 0  ! bins with negative dry volume in conform_aerosol_size
+  integer(i8_diag), save :: ndiag_massbal          = 0  ! calls with an overall mass balance error above the tolerances
+  integer(i8_diag), save :: ndiag_gas_dlsodes_fail = 0  ! gas-phase steps where DLSODES failed and DLSODE was used
+  integer(i8_diag), save :: ndiag_gas_fail         = 0  ! gas-phase steps where DLSODE failed too: gases left unchanged
+  integer, save :: ndiag_print_max = 10
+
+  ! Status of the last call to IntegrateChemistry, for the host model to act
+  ! on (for example, PartMC can remove a particle that MOSAIC flagged). Each
+  ! value is 0 if nothing went wrong, otherwise the ior() of the bits below.
+  ! IntegrateChemistry resets them at the start of each call (see
+  ! mosaic_status_reset in module_mosaic_support).
+  !
+  ! mosaic_bin_status(ibin): conditions in one bin, each of which used to stop
+  ! the program and is now recovered from as described:
+  integer, parameter :: mosaic_bin_err_zero_water = 1  ! liquid or mixed bin with zero water: treated as solid
+  integer, parameter :: mosaic_bin_err_negative_voldry = 2  ! negative dry volume: set to zero
+  integer, parameter :: mosaic_bin_err_negative_aer = 4  ! negative amount in ASTEM, more than 1e-6 of the bin total: set to zero
+  integer, parameter :: mosaic_bin_err_kelvin = 8  ! Kelvin iteration in an unexpected state: best value so far used
+  integer, allocatable, save :: mosaic_bin_status(:)
+  !
+  ! mosaic_box_status: conditions that are not tied to one bin:
+  integer, parameter :: mosaic_box_err_astem_stepcap = 1  ! ASTEM stopped at nmax_astem steps before the end of the time step
+  integer, parameter :: mosaic_box_err_gas_fail = 2  ! gas-phase integration failed: gases unchanged for this step
+  integer, parameter :: mosaic_box_err_negative_gas = 4  ! negative gas amount in ASTEM (below -1e-10 nmol/m3): set to zero
+  integer, save :: mosaic_box_status = 0
 
   ! note - purpose of this data structure is to simplify passing new variables 
   !        into and out of the many mosaic routines

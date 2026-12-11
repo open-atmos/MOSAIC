@@ -20,7 +20,7 @@
   use module_data_mosaic_main, only: &
        m_partmc_mosaic, ntot_max, ntot_used
   use module_data_mosaic_aero, only : &
-       mosaic_vars_aa_type, &
+       mosaic_vars_aa_type, ndiag_astem_negative, &
        dens_aer_mac, &
        ibc_a, ioc_a, ilim2_a, ioin_a, &
        mw_aer_mac, mw_comp_a, msectional, msize_framework, &
@@ -28,6 +28,7 @@
        nmax_astem, nmax_mesa, nsalt, &
        use_cam5mam_soa_params, use_cam5mam_accom_coefs
   use module_mosaic_box_aerchem, only: mosaic_box_aerchemistry
+  use module_mosaic_support, only: mosaic_diag_mess
 
 
   !Subroutine arguments
@@ -183,7 +184,9 @@
   mosaic_vars_aa%niter_mesa_max = 0
   mosaic_vars_aa%nmax_astem = nmax_astem
   mosaic_vars_aa%nmax_mesa = nmax_mesa
-  mosaic_vars_aa%fix_astem_negative = 0
+  ! set negative gas and aerosol values found by check_astem_negative to zero
+  ! (they are counted in xnerr_astem_negative and reported below)
+  mosaic_vars_aa%fix_astem_negative = 1
   !BSINGH - flag_itr_kel becomes true when kelvin iteration in mdofule_mosaic_ext.F90 are greater then 100
   mosaic_vars_aa%flag_itr_kel = .false.
   !BSINGH - zero_water_flag becomes .true. if water is zero in liquid phase
@@ -208,26 +211,23 @@
        uptkrate_h2so4,         gam_ratio,    jaerosolstate_bgn                   )
 
 
-! if (jASTEM_fail > 0 .or. zero_water_flag .or. f_mos_fail > 0 ) then
-  if (mosaic_vars_aa%jastem_fail > 0 .or. mosaic_vars_aa%zero_water_flag .or. mosaic_vars_aa%f_mos_fail > 0) then
-     !Write error message and stop the model.
-     write(tmp_str,*) 'Error in Mosaic,jASTEM_fail= ', mosaic_vars_aa%jASTEM_fail, &
-        ' zero_water_flag: ', mosaic_vars_aa%zero_water_flag, &
-        '  f_mos_fail:', mosaic_vars_aa%f_mos_fail
-     print*, trim(adjustl(tmp_str))
-     print*, 'Fortran Stop in aerosol/aerchemistry.f90'
-     stop
-  endif
+  ! The ASTEM step cap (jastem_fail), zero water in a liquid bin and a negative
+  ! dry volume used to stop the program here. They are now handled where they
+  ! occur (the integration ends at the step cap as in the original MOSAIC; a
+  ! bin with zero water is treated as solid; a negative volume is set to zero)
+  ! and counted in the ndiag_* variables of module_data_mosaic_aero, so that
+  ! one particle cannot end a host-model run.
 
   iter_mesa_out(1:nbin_a_max) = mosaic_vars_aa%iter_mesa(1:nbin_a_max)
  
+  ! negative values were set to zero in check_astem_negative: count them
+  ! (rows of xnerr_astem_negative: <= -1e-5, -1e-10, -1e-20, -1e-30, smaller
+  ! in magnitude; columns: the four check points in ASTEM)
   if ( sum(mosaic_vars_aa%xnerr_astem_negative(:,:)) > 0.0_r8 ) then
-     print '(a,i10)', 'it_mosaic, xnerr_astem_negative =', it_mosaic
-     do n = 1, 4
-        print '(1p,5e10.2)', mosaic_vars_aa%xnerr_astem_negative(:,n)
-     end do
-     print '(a)', 'Fortran Stop in aerosol/aerchemistry.f90'
-     stop
+     write(tmp_str,'(a,1p,5e9.2)') &
+        'negative gas/aerosol values set to zero in ASTEM, counts by size class:', &
+        sum(mosaic_vars_aa%xnerr_astem_negative(:,:), dim=2)
+     call mosaic_diag_mess( ndiag_astem_negative, trim(tmp_str) )
   end if
 
   deallocate( mosaic_vars_aa%iter_mesa, stat=ierr )
@@ -348,35 +348,30 @@
        
        !print*,'BALLI:in-map:', gas(inh3_g),cnn(knh3),conv1,knh3
        ! aerosol
-       !BSINGH - 05/28/2013(RCE updates)
-       if (m_partmc_mosaic <= 0) then
-        ! do this only for mosaic box-model (skip for partmc_mosaic)
-          !BSINGH - 05/28/2013(RCE updates ENDS)
-          do ibin = 1, nbin_a
-             
-             noffset = ngas_max + naer_tot*(ibin - 1)
-             num_a(ibin)      = rbox(noffset + knum_a)*conv_num    ! aerosol number -- rbox = #/kg,   num_a = #/cm^3
-             water_a(ibin)    = rbox(noffset + kwater_a)*conv_wat  ! aerosol water -- rbox = ug/kg,   water_a = kg/m^3
+       do ibin = 1, nbin_a
 
-             if (mhyst_method == mhyst_uporlo_waterhyst) then
-                ! in this case, rbox holds water_a_hyst
-                water_a_hyst(ibin) = rbox(noffset + kjhyst_a)*conv_wat ! rbox = ug/kg,   water_a_hyst = kg/m^3
-                ! value of jhyst_leg should not matter, so set it to undefined
-                jhyst_leg(ibin) = jhyst_undefined
-             else
-                ! in this case, use the incoming jhyst_leg value (unchanged)
-                ! also, input value of water_a_hyst should not be important, so set it to zero
-                water_a_hyst(ibin) = 0.0_r8
-             end if
+          noffset = ngas_max + naer_tot*(ibin - 1)
+          num_a(ibin)      = rbox(noffset + knum_a)*conv_num    ! aerosol number -- rbox = #/kg,   num_a = #/cm^3
+          water_a(ibin)    = rbox(noffset + kwater_a)*conv_wat  ! aerosol water -- rbox = ug/kg,   water_a = kg/m^3
 
-             do iaer = 1, naer
-                ! aerosol mass components -- rbox = ug/kg,   aer = nmol/m^3
-                !    (for oin, bc, oc, molecular weight = 1.0 so moles = grams)
-                aer(iaer,jtotal,ibin) = rbox(noffset+kwater_a+iaer)*conv_aer/mw_aer_mac(iaer)
-             enddo
-             
+          if (mhyst_method == mhyst_uporlo_waterhyst) then
+             ! in this case, rbox holds water_a_hyst
+             water_a_hyst(ibin) = rbox(noffset + kjhyst_a)*conv_wat ! rbox = ug/kg,   water_a_hyst = kg/m^3
+             ! value of jhyst_leg should not matter, so set it to undefined
+             jhyst_leg(ibin) = jhyst_undefined
+          else
+             ! in this case, use the incoming jhyst_leg value (unchanged)
+             ! also, input value of water_a_hyst should not be important, so set it to zero
+             water_a_hyst(ibin) = 0.0_r8
+          end if
+
+          do iaer = 1, naer
+             ! aerosol mass components -- rbox = ug/kg,   aer = nmol/m^3
+             !    (for oin, bc, oc, molecular weight = 1.0 so moles = grams)
+             aer(iaer,jtotal,ibin) = rbox(noffset+kwater_a+iaer)*conv_aer/mw_aer_mac(iaer)
           enddo
-        endif!BSINGH - 05/28/2013(RCE updates)
+
+       enddo
 
     else if (imap == 1) then
        ! map from mosaic aerchem working arrays (gas, aer, num_a, etc)
@@ -397,45 +392,40 @@
        rbox(klim2)   = gas(ilim2_g)*conv_gasinv
 
        ! aerosol
-       !BSINGH - 05/28/2013(RCE updates)
-       if (m_partmc_mosaic <= 0) then
-          ! do this only for mosaic box-model (skip for partmc_mosaic)
-          !BSINGH - 05/28/2013(RCE updates ENDS)
-          do ibin = 1, nbin_a
-             
-             noffset = ngas_max + naer_tot*(ibin - 1)
-             rbox(noffset + knum_a)    = num_a(ibin)*conv_numinv
-             rbox(noffset + kwater_a)  = water_a(ibin)*conv_watinv
+       do ibin = 1, nbin_a
 
-             if (mhyst_method == mhyst_uporlo_waterhyst) then
-                ! in this case, rbox holds water_a_hyst
-                if ( jaerosolstate(ibin) == all_solid  .or. &
-                     jaerosolstate(ibin) == all_liquid .or. &
-                     jaerosolstate(ibin) == mixed      ) then
-                   rbox(noffset + kjhyst_a) = water_a_hyst(ibin)*conv_watinv
-                else
-                   rbox(noffset + kjhyst_a) = 0.0_r8
-                end if
-                ! value of jhyst_leg should not matter, so leave it unchanged
+          noffset = ngas_max + naer_tot*(ibin - 1)
+          rbox(noffset + knum_a)    = num_a(ibin)*conv_numinv
+          rbox(noffset + kwater_a)  = water_a(ibin)*conv_watinv
+
+          if (mhyst_method == mhyst_uporlo_waterhyst) then
+             ! in this case, rbox holds water_a_hyst
+             if ( jaerosolstate(ibin) == all_solid  .or. &
+                  jaerosolstate(ibin) == all_liquid .or. &
+                  jaerosolstate(ibin) == mixed      ) then
+                rbox(noffset + kjhyst_a) = water_a_hyst(ibin)*conv_watinv
              else
-                ! when mhyst_method /= mhyst_uporlo_waterhyst, do nothing, 
-                ! leave both jhyst_leg and rbox unchanged
-                if ( jaerosolstate(ibin) == all_solid  .or. &
-                     jaerosolstate(ibin) == all_liquid .or. &
-                     jaerosolstate(ibin) == mixed      ) then
-                   continue
-!                  jhyst_leg(ibin) = jhyst_leg(ibin)
-                else
-                   jhyst_leg(ibin) = jhyst_undefined
-                end if
+                rbox(noffset + kjhyst_a) = 0.0_r8
              end if
-             
-             do iaer = 1, naer
-                rbox(noffset+kwater_a+iaer) = aer(iaer,jtotal,ibin)*conv_aerinv*mw_aer_mac(iaer)
-             enddo
-             
+             ! value of jhyst_leg should not matter, so leave it unchanged
+          else
+             ! when mhyst_method /= mhyst_uporlo_waterhyst, do nothing,
+             ! leave both jhyst_leg and rbox unchanged
+             if ( jaerosolstate(ibin) == all_solid  .or. &
+                  jaerosolstate(ibin) == all_liquid .or. &
+                  jaerosolstate(ibin) == mixed      ) then
+                continue
+!               jhyst_leg(ibin) = jhyst_leg(ibin)
+             else
+                jhyst_leg(ibin) = jhyst_undefined
+             end if
+          end if
+
+          do iaer = 1, naer
+             rbox(noffset+kwater_a+iaer) = aer(iaer,jtotal,ibin)*conv_aerinv*mw_aer_mac(iaer)
           enddo
-       endif!BSINGH - 05/28/2013(RCE updates)
+
+       enddo
 
     endif
 

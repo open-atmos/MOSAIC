@@ -2,11 +2,16 @@
       use module_data_mosaic_main
       use module_data_mosaic_boxmod
       use module_data_mosaic_gas
+      use module_data_mosaic_aero, only: ndiag_gas_dlsodes_fail,   &
+                                         ndiag_gas_fail,           &
+                                         mosaic_box_err_gas_fail
+      use module_mosaic_support, only: mosaic_diag_mess, mosaic_flag_box
 
       implicit none
 
       integer ntot
       real(r8) :: stot(ngas_max), t_in, t_out
+      character(len=100) :: tmp_str
 
 ! lsodes parameters
       integer itoler, itask, iopt, mf,   &
@@ -56,8 +61,9 @@
 !
 ! error message from LSODES...
       if(istate.lt.0)then
-        write(6,*)'WARNING from DLSODES: istate=',istate
-        write(6,*)'Calling DLSODE to solve this gas integration step'
+        write(tmp_str,'(a,i4,a)')'DLSODES failed, istate =',istate,   &
+          ': calling DLSODE to solve this gas integration step'
+        call mosaic_diag_mess( ndiag_gas_dlsodes_fail, trim(tmp_str) )
 !
 ! reset time
         t0 = 0.0
@@ -71,11 +77,14 @@
 
 ! error message from LSODE...
         if(istate.lt.0)then
-        write(6,*)'WARNING from DLSODE: istate=',istate
-        write(6,*)'Stopping in subroutine GasIntegrator'
-        stop
-        else
-        write(6,*)'successful solution from DLSODE'
+! this used to stop the program. The gas-phase species are left as
+! they were at the start of the step and the event is counted, so that
+! one grid cell cannot end a host-model run.
+        write(tmp_str,'(a,i4,a)')'DLSODE failed too, istate =',istate,   &
+          ': gas-phase chemistry skipped for this step'
+        call mosaic_diag_mess( ndiag_gas_fail, trim(tmp_str) )
+        call mosaic_flag_box( mosaic_box_err_gas_fail )
+        call MapGasSpecies(stot,0)	! map cnn into stot
         endif
 !
       else

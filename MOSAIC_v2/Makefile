@@ -5,17 +5,27 @@
 #######################################################################
 
 
- COMPILER = $(COMP)
- foptions = $(FLAGS)
- COMP_FLAGS_FREE  = -Mfree
- COMP_FLAGS_FIXED =
+COMPILER = $(COMP)
+foptions = $(FLAGS)
+COMP_FLAGS_FREE  = #-Mfree
+COMP_FLAGS_FIXED =
 
 RM = /bin/rm
 
+AR = ar
+ARFLAGS = rc
+
+RANLIB = ranlib
+RANLIBFLAGS =
+
+
+# the dependencies below are not complete enough for a parallel build
+.NOTPARALLEL:
 
 #
 # Suffix rules
 #
+.SUFFIXES :
 .SUFFIXES : .f90 .f .o .x
 
 .f90.o:
@@ -154,6 +164,7 @@ MAIN =  \
 	mosaic_allocate_memory.o \
 	module_mosaic_support.o
 
+module_data_mosaic_kind.o:
 
 module_data_mosaic_constants.o:   module_data_mosaic_kind.o
 
@@ -197,6 +208,8 @@ readinputfile.o:             module_pmcmos_init.o  $(DATAMODU)
 
 module_mosaic_ext.o:       module_mosaic_support.o $(DATAMODU)
 
+gasintegrator.o:           module_mosaic_support.o $(DATAMODU)
+
 module_mosaic_astem.o:	     module_mosaic_ext.o module_mosaic_support.o module_print_aer.o $(DATAMODU)
 
 module_mosaic_box_aerchem.o: module_mosaic_astem.o module_mosaic_ext.o module_mosaic_lsode.o $(DATAMODU)
@@ -221,6 +234,11 @@ $(MAIN):  $(DATAMODU)
 mosaic.x:  $(DATAMODU)  $(PMCMOS)  $(AEROSOL)  $(CLOUD)  $(GAS)  $(SOLVER)  $(MAIN)
 	$(COMPILER)  $(foptions)  -o $@  $(DATAMODU)  $(PMCMOS)  $(AEROSOL)  $(CLOUD)  $(GAS)  $(SOLVER)  $(MAIN)
 
+# the library does not contain the box-model main program (main.o)
+libmosaic.a: $(DATAMODU)  $(PMCMOS)  $(AEROSOL)  $(CLOUD)  $(GAS)  $(SOLVER)  $(MAIN)
+	$(RM) -f $@
+	$(AR) $(ARFLAGS) $@ $(DATAMODU)  $(PMCMOS)  $(AEROSOL)  $(CLOUD)  $(GAS)  $(SOLVER)  $(filter-out main.o,$(MAIN))
+	$(RANLIB) $(RANLIBFLAGS) $@
 
 clean:
 	$(RM)  mosaic.x  *.o  *.mod
