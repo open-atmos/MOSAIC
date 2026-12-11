@@ -18,6 +18,14 @@ module module_mosaic_support
 
   public:: mosaic_warn_mess
   public:: mosaic_err_mess
+  public:: mosaic_diag_mess
+
+  ! mosaic_warn_mess prints at most nwarn_print_max messages per process, so
+  ! that a long host-model run cannot fill its log files with warnings;
+  ! nwarn_total counts all of them
+  integer, parameter :: i8_warn = selected_int_kind(18)
+  integer(i8_warn), save, public :: nwarn_total = 0
+  integer, save, public :: nwarn_print_max = 200
   
   
 contains
@@ -38,10 +46,36 @@ contains
    !write(iulog,*) trim(str_to_prnt) !BALLI -comment out to avoid exxcessive warning messages
 #endif    
 #ifdef MOSAIC_BOX
-    call peg_message( lunerr, trim(str_to_prnt) )
+    nwarn_total = nwarn_total + 1
+    if (nwarn_total <= nwarn_print_max) then
+       call peg_message( lunerr, trim(str_to_prnt) )
+       if (nwarn_total == nwarn_print_max) call peg_message( lunerr, &
+            warn_str // 'no more warnings will be printed by this process' )
+    end if
 #endif    
     
   end subroutine mosaic_warn_mess
+
+
+!----------------------------------------------------------------------
+  subroutine mosaic_diag_mess(counter, message)
+    !Purpose: Count an event that MOSAIC recovers from, and print a warning
+    !         for the first ndiag_print_max events of that kind only, so that
+    !         a long host-model run is not flooded with messages
+
+    use module_data_mosaic_aero, only: i8_diag, ndiag_print_max
+
+    integer(i8_diag), intent(inout) :: counter
+    character(len=*), intent(in) :: message
+
+    counter = counter + 1
+    if (counter <= ndiag_print_max) then
+       call mosaic_warn_mess(message)
+       if (counter == ndiag_print_max) &
+            call mosaic_warn_mess('(no more messages of this kind will be printed)')
+    end if
+
+  end subroutine mosaic_diag_mess
 
 
 !----------------------------------------------------------------------

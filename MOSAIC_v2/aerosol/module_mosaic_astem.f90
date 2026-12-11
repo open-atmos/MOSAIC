@@ -1,7 +1,7 @@
   module module_mosaic_astem
 
 
-  use module_mosaic_support, only: mosaic_warn_mess, mosaic_err_mess
+  use module_mosaic_support, only: mosaic_warn_mess, mosaic_err_mess, mosaic_diag_mess
   use module_data_mosaic_kind, only: r8
 
   implicit none
@@ -282,6 +282,7 @@ end subroutine ASTEM
   character(len = 100) :: tmp_str
   integer  :: iaer, ibin, igas, j, m
   real(r8) :: tmpa
+  integer, save :: ndetail = 0   ! details of the first values below -1e-10
 
   if ( n<1 .or. n>4 ) then
      write(tmp_str,'(/a,i10/)') '*** check_astem_negative fatal error, n =', n
@@ -304,6 +305,10 @@ end subroutine ASTEM
         m = 5
      end if
      xnerr_astem_negative(m,n) = xnerr_astem_negative(m,n) + 1.0_r8
+     if (m <= 2 .and. ndetail < 100) then
+        ndetail = ndetail + 1
+        write(*,'(a,i2,a,i4,a,es12.4)') 'MOSAIC negative detail: checkpoint ', n, ' gas ', igas, ' value ', tmpa
+     end if
      if (fix_astem_negative > 0) gas(igas) = 0.0_r8
   end do
 
@@ -325,6 +330,11 @@ end subroutine ASTEM
               m = 5
            end if
            xnerr_astem_negative(m,n) = xnerr_astem_negative(m,n) + 1.0_r8
+           if (m <= 2 .and. ndetail < 100) then
+              ndetail = ndetail + 1
+              write(*,'(a,i2,a,i3,a,i2,a,i6,a,es12.4,a,3es12.4)') 'MOSAIC negative detail: checkpoint ', n, &
+                 ' aer ', iaer, ' phase ', j, ' bin ', ibin, ' value ', tmpa, ' sol/liq/tot ', aer(iaer,1:3,ibin)
+           end if
            if (fix_astem_negative > 0) aer(iaer,j,ibin) = 0.0_r8
         end do
      enddo
@@ -360,7 +370,7 @@ subroutine ASTEM_semi_volatiles( iprint_input,  dtchem, jaerosolstate,          
        nrxn_aer_sg, nrxn_aer_sl, nsalt, MDRH_T_NUM, jsulf_poor_NUM, jsulf_rich_NUM,    &
        jnh4cl, jnh4no3,                                                            &!TBD
        iso4_a, inh3_g, ihno3_g, ihcl_g,                                            & ! RAZ 2/2/2015: bugfix
-       mosaic_vars_aa_type
+       mosaic_vars_aa_type, ndiag_astem_stepcap
 
   use module_mosaic_ext, only: do_full_deliquescence,form_electrolytes
   
@@ -519,6 +529,11 @@ subroutine ASTEM_semi_volatiles( iprint_input,  dtchem, jaerosolstate,          
              MW_c, MW_a, total_species, tot_cl_in, molality0,                          &
              kappa_nonelectro, mosaic_vars_aa                                      )
 
+        if (mosaic_vars_aa%zero_water_flag) call ASTEM_flux_zero_water(ibin,          &
+             phi_nh4no3_s, phi_nh4cl_s, ieqblm_ASTEM, idry_case3a, sfc_a, df_gas_s,  &
+             flux_s, phi_volatile_s, integrate, jaerosolstate, jphase, jhyst_leg,    &
+             aer, kg, gas, electrolyte, epercent, water_a, Keq_sg, mosaic_vars_aa)
+
      elseif(jaerosolstate(ibin) .eq. mixed)then
         call ASTEM_flux_mix(ibin, phi_nh4no3_s, phi_nh4cl_s, ieqblm_ASTEM,           &
              idry_case3a, sfc_a, df_gas_s, df_gas_l, jaerosolstate, flux_s, Heff,       &
@@ -529,6 +544,11 @@ subroutine ASTEM_semi_volatiles( iprint_input,  dtchem, jaerosolstate,          
              log_gamZ, zc, za, gam_ratio, xeq_a, na_Ma, nc_Mc, xeq_c, mw_electrolyte,     &
              Kp_nh4cl, Kp_nh4no3, Keq_ll, Keq_gl, Keq_sg, MW_c, MW_a, total_species,     &
              tot_cl_in, molality0, kappa_nonelectro, mosaic_vars_aa )	! jphase(ibin) will be determined in this subr.
+
+        if (mosaic_vars_aa%zero_water_flag) call ASTEM_flux_zero_water(ibin,          &
+             phi_nh4no3_s, phi_nh4cl_s, ieqblm_ASTEM, idry_case3a, sfc_a, df_gas_s,  &
+             flux_s, phi_volatile_s, integrate, jaerosolstate, jphase, jhyst_leg,    &
+             aer, kg, gas, electrolyte, epercent, water_a, Keq_sg, mosaic_vars_aa)
 
      endif
      
@@ -688,12 +708,14 @@ subroutine ASTEM_semi_volatiles( iprint_input,  dtchem, jaerosolstate,          
   t_old = t_new
   
   if(mosaic_vars_aa%isteps_ASTEM .ge. mosaic_vars_aa%nmax_ASTEM)then     
+     ! the integration over dtchem ends here and the model goes on
+     ! (unless this step happened to be the last one, it is incomplete)
      mosaic_vars_aa%jASTEM_fail = mosaic_vars_aa%jASTEM_fail + 1
-     write(tmp_str,*)'ASTEM internal steps exceeded', mosaic_vars_aa%nmax_ASTEM
-     call mosaic_warn_mess(trim(adjustl(tmp_str)))
-
-     write(tmp_str,*)'ibin =', ibin
-     call mosaic_warn_mess(trim(adjustl(tmp_str)))
+     if(t_new .lt. 0.9999*t_out)then
+        write(tmp_str,'(a,i6,a,1p,e12.4,a,e12.4)') 'ASTEM internal steps exceeded', &
+             mosaic_vars_aa%nmax_ASTEM, ', reached t =', t_old, ' of dtchem =', t_out
+        call mosaic_diag_mess( ndiag_astem_stepcap, trim(tmp_str) )
+     endif
 
      if(iprint_input .eq. mYES)then
         !          call print_input
@@ -732,6 +754,11 @@ subroutine ASTEM_semi_volatiles( iprint_input,  dtchem, jaerosolstate,          
                 na_Ma, nc_Mc, xeq_c, mw_electrolyte, Kp_nh4cl, Kp_nh4no3, Keq_ll,       &
                 Keq_gl, Keq_sg, MW_c, MW_a, total_species, tot_cl_in, molality0,        &
                 kappa_nonelectro, mosaic_vars_aa )		! jphase(ibin) will be determined in this subr.
+
+           if (mosaic_vars_aa%zero_water_flag) call ASTEM_flux_zero_water(ibin,          &
+                phi_nh4no3_s, phi_nh4cl_s, ieqblm_ASTEM, idry_case3a, sfc_a, df_gas_s,  &
+                flux_s, phi_volatile_s, integrate, jaerosolstate, jphase, jhyst_leg,    &
+                aer, kg, gas, electrolyte, epercent, water_a, Keq_sg, mosaic_vars_aa)
         else
            jphase(ibin) = jliquid
            call ASTEM_flux_wet(ibin, ieqblm_ASTEM, sfc_a, df_gas_s, df_gas_l,         &
@@ -743,6 +770,11 @@ subroutine ASTEM_semi_volatiles( iprint_input,  dtchem, jaerosolstate,          
                 gam_ratio, xeq_a, na_Ma, nc_Mc, xeq_c, mw_electrolyte, Kp_nh4cl,        &
                 Kp_nh4no3, Keq_gl, Keq_ll, MW_c, MW_a, total_species, tot_cl_in,        &
                 molality0, kappa_nonelectro, mosaic_vars_aa )
+
+           if (mosaic_vars_aa%zero_water_flag) call ASTEM_flux_zero_water(ibin,          &
+                phi_nh4no3_s, phi_nh4cl_s, ieqblm_ASTEM, idry_case3a, sfc_a, df_gas_s,  &
+                flux_s, phi_volatile_s, integrate, jaerosolstate, jphase, jhyst_leg,    &
+                aer, kg, gas, electrolyte, epercent, water_a, Keq_sg, mosaic_vars_aa)
         endif
      endif
      
@@ -751,6 +783,63 @@ subroutine ASTEM_semi_volatiles( iprint_input,  dtchem, jaerosolstate,          
   
   return
 end subroutine ASTEM_semi_volatiles
+
+
+
+!***********************************************************************
+! part of ASTEM: called by ASTEM_semi_volatiles when ASTEM_flux_wet or
+! ASTEM_flux_mix found a "liquid" or "mixed" bin with no water (possible when
+! the liquid phase holds no electrolyte and the bin has no species with a
+! nonzero kappa_nonelectro). The bin is made all solid and its fluxes are
+! those of a dry particle, as the fixed compdyn MOSAIC v1 does. The event is
+! counted in ndiag_zero_water.
+!-----------------------------------------------------------------------
+subroutine ASTEM_flux_zero_water(ibin, phi_nh4no3_s, phi_nh4cl_s, ieqblm_ASTEM,   &
+     idry_case3a, sfc_a, df_gas_s, flux_s, phi_volatile_s, integrate,             &
+     jaerosolstate, jphase, jhyst_leg, aer, kg, gas, electrolyte, epercent,       &
+     water_a, Keq_sg, mosaic_vars_aa)
+
+  use module_data_mosaic_aero, only: r8, nbin_a_max,                       &
+       ngas_aerchtot, ngas_volatile, nelectrolyte, naer, nrxn_aer_sg,      &
+       all_solid, jsolid, ndiag_zero_water, mosaic_vars_aa_type
+
+  use module_mosaic_ext, only: adjust_solid_aerosol
+
+  ! subr arguments
+  integer, intent(in) :: ibin
+  integer, intent(inout) :: ieqblm_ASTEM
+  integer, intent(inout), dimension(nbin_a_max) :: idry_case3a
+  integer, intent(inout), dimension(nbin_a_max) :: jaerosolstate,jphase,jhyst_leg
+  integer, intent(inout), dimension(ngas_volatile,3,nbin_a_max) :: integrate
+
+  real(r8), intent(inout) :: phi_nh4no3_s, phi_nh4cl_s
+  real(r8), intent(inout), dimension(nbin_a_max) :: water_a
+  real(r8), intent(inout), dimension(ngas_aerchtot) :: gas
+  real(r8), intent(inout), dimension(ngas_volatile) :: sfc_a
+  real(r8), intent(inout), dimension(nrxn_aer_sg) :: Keq_sg
+  real(r8), intent(inout), dimension(ngas_volatile,nbin_a_max) :: df_gas_s
+  real(r8), intent(inout), dimension(ngas_volatile,nbin_a_max) :: flux_s
+  real(r8), intent(inout), dimension(ngas_volatile,nbin_a_max) :: phi_volatile_s
+  real(r8), intent(inout), dimension(ngas_aerchtot,nbin_a_max) :: kg
+  real(r8), intent(inout), dimension(naer,3,nbin_a_max) :: aer
+  real(r8), intent(inout), dimension(nelectrolyte,3,nbin_a_max) :: electrolyte
+  real(r8), intent(inout), dimension(nelectrolyte,3,nbin_a_max) :: epercent
+
+  type (mosaic_vars_aa_type), intent(inout) :: mosaic_vars_aa
+
+  mosaic_vars_aa%zero_water_flag = .false.   ! handled here
+  call mosaic_diag_mess( ndiag_zero_water, &
+       'ASTEM: zero water in a liquid or mixed bin, treating the bin as solid' )
+
+  jaerosolstate(ibin) = all_solid
+  jphase(ibin)        = jsolid
+  call adjust_solid_aerosol(ibin,jphase,aer,jhyst_leg,electrolyte,epercent,water_a)
+  call ASTEM_flux_dry(ibin, phi_nh4no3_s, phi_nh4cl_s, ieqblm_ASTEM,           &
+       idry_case3a, sfc_a, df_gas_s, flux_s, phi_volatile_s, integrate, aer, kg,   &
+       gas, electrolyte, epercent, Keq_sg)
+
+  return
+end subroutine ASTEM_flux_zero_water
 
 
 
@@ -1242,12 +1331,11 @@ subroutine ASTEM_flux_wet(ibin, ieqblm_ASTEM, sfc_a, df_gas_s, df_gas_l,        
        electrolyte,activity,mc,num_a,mass_dry_a,mass_soluble_a,    &
        water_a,aH2O,ma,gam,log_gamZ,gam_ratio,Keq_ll,molality0,kappa_nonelectro)
   
-  if(water_a(ibin) .eq. 0.0)then
-     write(tmp_str,*)'Water is zero in liquid phase'
-     call mosaic_warn_mess(trim(adjustl(tmp_str)))
-     write(tmp_str,*)'Stopping in ASTEM_flux_wet'     
-     call mosaic_warn_mess(trim(adjustl(tmp_str)))
+  if(water_a(ibin) .le. 0.0)then
+     ! no water: the liquid-phase fluxes cannot be computed. The caller
+     ! (ASTEM_semi_volatiles) treats the bin as solid: see ASTEM_flux_zero_water
      mosaic_vars_aa%zero_water_flag = .true.
+     return
   endif
   
   !-------------------------------------------------------------------
@@ -2819,12 +2907,13 @@ subroutine ASTEM_flux_mix(ibin, phi_nh4no3_s, phi_nh4cl_s, ieqblm_ASTEM, idry_ca
        activity,mc,num_a,mass_dry_a,mass_soluble_a,water_a,aH2O,ma,gam,log_gamZ, &
        gam_ratio,Keq_ll,molality0,kappa_nonelectro)
 
-  if(water_a(ibin) .eq. 0.0)then
-     write(tmp_str,*)'Water is zero in liquid phase'
-     call mosaic_warn_mess(trim(adjustl(tmp_str)))    
-     write(tmp_str,*)'Stopping in ASTEM_flux_wet'
-     call mosaic_warn_mess(trim(adjustl(tmp_str)))    
+  if(water_a(ibin) .le. 0.0)then
+     ! no water: the liquid-phase fluxes cannot be computed. The caller
+     ! (ASTEM_semi_volatiles) treats the bin as solid: see ASTEM_flux_zero_water
      mosaic_vars_aa%zero_water_flag = .true.
+     phi_nh4no3_s = 0.0
+     phi_nh4cl_s  = 0.0
+     return
   endif
 
 
@@ -3627,6 +3716,8 @@ subroutine ASTEM_non_volatiles( dtchem,  jaerosolstate, jphase, &
      endif
 
   enddo
+  ! the amounts condensed add up to at most gas(inh3_g), except for roundoff
+  gas(inh3_g) = max(gas(inh3_g), 0.0_r8)
 
   iupdate_phase_state = mYES
 
@@ -3759,6 +3850,7 @@ subroutine ASTEM_secondary_organics(dtchem, jaerosolstate,sfc_a,Heff,           
      ! first update gas concentration
      gas(iv) = (total_species(iv) - sum1)/   &
           (1. + dtmax*sum2)
+     gas(iv) = max(gas(iv), 0.0_r8)   ! sum1 <= total_species(iv), except for roundoff
      
      ! now update aer concentration in the jp phase
      do 22 ibin = 1, nbin_a

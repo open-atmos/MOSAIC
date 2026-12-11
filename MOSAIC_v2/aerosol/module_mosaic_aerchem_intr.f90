@@ -20,7 +20,7 @@
   use module_data_mosaic_main, only: &
        m_partmc_mosaic, ntot_max, ntot_used
   use module_data_mosaic_aero, only : &
-       mosaic_vars_aa_type, &
+       mosaic_vars_aa_type, ndiag_astem_negative, &
        dens_aer_mac, &
        ibc_a, ioc_a, ilim2_a, ioin_a, &
        mw_aer_mac, mw_comp_a, msectional, msize_framework, &
@@ -28,6 +28,7 @@
        nmax_astem, nmax_mesa, nsalt, &
        use_cam5mam_soa_params, use_cam5mam_accom_coefs
   use module_mosaic_box_aerchem, only: mosaic_box_aerchemistry
+  use module_mosaic_support, only: mosaic_diag_mess
 
 
   !Subroutine arguments
@@ -183,7 +184,9 @@
   mosaic_vars_aa%niter_mesa_max = 0
   mosaic_vars_aa%nmax_astem = nmax_astem
   mosaic_vars_aa%nmax_mesa = nmax_mesa
-  mosaic_vars_aa%fix_astem_negative = 0
+  ! set negative gas and aerosol values found by check_astem_negative to zero
+  ! (they are counted in xnerr_astem_negative and reported below)
+  mosaic_vars_aa%fix_astem_negative = 1
   !BSINGH - flag_itr_kel becomes true when kelvin iteration in mdofule_mosaic_ext.F90 are greater then 100
   mosaic_vars_aa%flag_itr_kel = .false.
   !BSINGH - zero_water_flag becomes .true. if water is zero in liquid phase
@@ -208,26 +211,23 @@
        uptkrate_h2so4,         gam_ratio,    jaerosolstate_bgn                   )
 
 
-! if (jASTEM_fail > 0 .or. zero_water_flag .or. f_mos_fail > 0 ) then
-  if (mosaic_vars_aa%jastem_fail > 0 .or. mosaic_vars_aa%zero_water_flag .or. mosaic_vars_aa%f_mos_fail > 0) then
-     !Write error message and stop the model.
-     write(tmp_str,*) 'Error in Mosaic,jASTEM_fail= ', mosaic_vars_aa%jASTEM_fail, &
-        ' zero_water_flag: ', mosaic_vars_aa%zero_water_flag, &
-        '  f_mos_fail:', mosaic_vars_aa%f_mos_fail
-     print*, trim(adjustl(tmp_str))
-     print*, 'Fortran Stop in aerosol/aerchemistry.f90'
-     stop
-  endif
+  ! The ASTEM step cap (jastem_fail), zero water in a liquid bin and a negative
+  ! dry volume used to stop the program here. They are now handled where they
+  ! occur (the integration ends at the step cap as in the original MOSAIC; a
+  ! bin with zero water is treated as solid; a negative volume is set to zero)
+  ! and counted in the ndiag_* variables of module_data_mosaic_aero, so that
+  ! one particle cannot end a host-model run.
 
   iter_mesa_out(1:nbin_a_max) = mosaic_vars_aa%iter_mesa(1:nbin_a_max)
  
+  ! negative values were set to zero in check_astem_negative: count them
+  ! (rows of xnerr_astem_negative: <= -1e-5, -1e-10, -1e-20, -1e-30, smaller
+  ! in magnitude; columns: the four check points in ASTEM)
   if ( sum(mosaic_vars_aa%xnerr_astem_negative(:,:)) > 0.0_r8 ) then
-     print '(a,i10)', 'it_mosaic, xnerr_astem_negative =', it_mosaic
-     do n = 1, 4
-        print '(1p,5e10.2)', mosaic_vars_aa%xnerr_astem_negative(:,n)
-     end do
-     print '(a)', 'Fortran Stop in aerosol/aerchemistry.f90'
-     stop
+     write(tmp_str,'(a,1p,5e9.2)') &
+        'negative gas/aerosol values set to zero in ASTEM, counts by size class:', &
+        sum(mosaic_vars_aa%xnerr_astem_negative(:,:), dim=2)
+     call mosaic_diag_mess( ndiag_astem_negative, trim(tmp_str) )
   end if
 
   deallocate( mosaic_vars_aa%iter_mesa, stat=ierr )
