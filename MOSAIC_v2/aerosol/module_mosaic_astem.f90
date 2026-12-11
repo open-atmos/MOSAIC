@@ -1152,7 +1152,14 @@ subroutine ASTEM_update_phase_eqblm(ibin, jaerosolstate,       &
 
 
     ! now diagnose MDRH
-    if(jsalt_dum .eq. 0)then			! no salts or acids are present ! 9/3/2015 RAZ: updated algorithm for jsalt_dum = 0
+    ! The excess-sulfate case is tested first (as in MOSAIC v1): H2SO4 and MSA are
+    ! not counted in jsalt_dum, so an un-neutralised acid particle (0 <= XT < 1)
+    ! with no salts must not be taken for a particle without electrolytes and
+    ! made a dry solid.  XT = 0 (no cations at all) belongs to this case too
+    ! (v1: XT .ge. 0.); with XT .gt. 0. it would index jsulf_rich(0).
+    if(XT .lt. 1. .and. XT .ge. 0.0)then  	! excess sulfate, always liquid, MDRH=0.0
+       MDRH(ibin) = 0.0
+    elseif(jsalt_dum .eq. 0)then		! no salts or acids are present ! 9/3/2015 RAZ: updated algorithm for jsalt_dum = 0
 
        CRH = 0.0
        MDRH(ibin) = 0.0
@@ -1164,8 +1171,6 @@ subroutine ASTEM_update_phase_eqblm(ibin, jaerosolstate,       &
         electrolyte,aer,kappa_nonelectro,num_a,mass_dry_a,mass_soluble_a,aH2O,molality0)
        return
 
-    elseif(XT .lt. 1. .and. XT .gt. 0.0)then  	! excess sulfate, always liquid, MDRH=0.0
-       MDRH(ibin) = 0.0
     elseif(XT .ge. 2.0 .or. XT .lt. 0.0)then  	! sulfate poor
        j_index = jsulf_poor(jsalt_dum)		! 9/3/2015 RAZ
        MDRH(ibin) = MDRH_T(j_index)
