@@ -2747,7 +2747,7 @@ contains
          xdum, dum, cat_net
     real(r8) :: nc(ncation), na(nanion)
     real(r8) :: dum_ca, dum_no3, dum_cl, cano3, cacl2
-    character(len=100) :: tmp_str
+    character(len=200) :: tmp_str
 
     !nc(:) = 0.0_r8!BSINGH - initialized to zero
 
