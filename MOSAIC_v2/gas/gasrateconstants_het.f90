@@ -28,6 +28,10 @@
 
       if(first)then
         first=.false.
+! Npcasp (number concentrations of the 15 PCASP size bins) is not assigned
+! anywhere else, so the heterogeneous rates below relied on static memory
+! being zero. With Npcasp = 0 they are zero by construction.
+        Npcasp(:) = 0.0_r8
 
         do igas = 1, ngas_max
           mw_gas(igas)     = 1.0	! molecular weight

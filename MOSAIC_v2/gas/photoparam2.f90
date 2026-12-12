@@ -13,7 +13,11 @@
 
       implicit none
 
-      integer idum, jdum, alpha, k, km1, a, a1
+      integer idum, jdum, k, km1
+! alpha, a, a1 were integer, so the altitude weights were 0 or 1 and the
+! rates were a step function of altitude (the 4 km fit below 4 km, the 8 km
+! fit above)
+      real(r8) :: alpha, a, a1
       real(r8) :: kr(3,nphoto)	! kr(level, species #):
       real(r8) :: cz
 
@@ -138,8 +142,9 @@
 	 km1 = 1
 	end if
 
-        a = alpha
-        a1= 1. - alpha
+! weights in [0,1]: below sea level (zalt_m < 0) use the surface values
+        a = max(0.0_r8, min(1.0_r8, alpha))
+        a1= 1.0_r8 - a
 
       rk_photo(jphoto_no2)   = a1*kr(k,jphoto_no2)   +   &
                                a*kr(km1,jphoto_no2)

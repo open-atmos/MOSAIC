@@ -322,7 +322,7 @@
 	    call peg_message( lunerr, msg )
 	    goto 2700
 	end if
-93010	format( a, 3i3, 1p, 9e10.2 )
+93010	format( a, 5i10 )
 
 
 	ncount(2) = ncount(2) + 1
