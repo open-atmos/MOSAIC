@@ -98,6 +98,14 @@ module module_data_mosaic_aero
   ! positive cutoff would switch the chemistry off for such particles for
   ! good, so that they never grow. Bins with zero dry mass are still skipped.
   real(r8), parameter :: mass_cutoff_partmc = 0.0_r8
+
+  ! Switch for comparisons with older MOSAIC versions (e.g. the compdyn
+  ! MOSAIC v1 used by PartMC), in which only electrolytes take up water.
+  ! .false. (default): water uptake by BC, OC, LIM2 and OIN with the
+  !    kappa_nonelectro values set in aerchemistry (this version's behaviour)
+  ! .true.: kappa_nonelectro = 0 for all species
+  ! A host model can set it at any time before a call to MOSAIC.
+  logical, save :: v1like_no_nonelectrolyte_water = .false.
   
   real(r8), parameter :: density_min_allow = 1.0	! minimum allowed density (g/cc)
   real(r8), parameter :: density_max_allow = 3.0	! maximum allowed density (g/cc)
