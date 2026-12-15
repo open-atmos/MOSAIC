@@ -75,7 +75,20 @@ module module_data_mosaic_aero
   !    exceeds xhyst_up_crustal_thresh, the bin is not allowed to be on the upper hysteresis curve.
   ! mineral dust is mostly externally mixed, so a minor fraction of mineral dust species
   !   will most likely reside in a minor fraction of the particles of the bin,
-  !   and should not control the bin aerosol water.  (value = 0.0 in previous versions of mosaic)
+  !   and should not control the bin aerosol water. (value = 0.0 in MOSAIC v1:
+  !   any crustal solid kept the bin off the upper curve)
+  real(r8), save :: xhyst_up_crustal_thresh_partmc = 1.0_r8
+  ! used instead of xhyst_up_crustal_thresh when MOSAIC is coupled to PartMC
+  !   (m_partmc_mosaic > 0). There each bin is a single particle, so the reason
+  !   above does not apply: the crustal material is in the particle itself,
+  !   not in other particles of the bin.
+  ! 1.0 (default): no restriction. A particle whose salts have all dissolved
+  !   goes to the upper curve whatever its crustal fraction, and keeps its
+  !   water down to its CRH like any other particle that deliquesced.
+  ! 0.0: any crustal solid keeps the particle off the upper curve, as in
+  !   MOSAIC v1 (both the PNNL box model, and the compdyn version PartMC used
+  !   before).
+  ! A host model can set it at any time before a call to MOSAIC.
 
   integer, parameter :: no_aerosol = 0	! flag
   integer, parameter :: all_solid  = 1 ! flag
