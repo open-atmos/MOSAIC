@@ -9,3 +9,6 @@ compile/
 
 # Stray Fortran unit output from box-model runs
 fort.*
+
+# Editor backups
+*~

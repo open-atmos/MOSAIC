@@ -340,3 +340,86 @@
 
       return
       end subroutine mosaic_allocate_memory
+
+
+      subroutine mosaic_deallocate_memory()
+!
+! deallocate the arrays that mosaic_allocate_memory allocates, so that a host
+! model can free them, or call mosaic_allocate_memory again with larger
+! dimensions, without listing MOSAIC's arrays itself
+!
+      use module_data_mosaic_main
+      use module_data_mosaic_boxmod
+      use module_data_mosaic_aero
+      use module_data_mosaic_asecthp, only: &
+          ibin_of_isize_itype, isize_of_ibin, itype_of_ibin, &
+          itype_of_itype_md1md2, itype_md1_of_itype, itype_md2_of_itype, &
+          lptr_bc_aer, lptr_ca_aer, lptr_cl_aer, lptr_co3_aer, &
+          lptr_msa_aer, lptr_na_aer, lptr_nh4_aer, lptr_no3_aer, &
+          lptr_oc_aer, lptr_oin_aer, lptr_so4_aer, &
+          mastercompptr_aer, mprognum_aer, &
+          maxd_acomp, maxd_aphase, maxd_asize, maxd_atype, maxd_atype_md1, maxd_atype_md2, &
+          ncomp_aer, ncomp_plustracer_aer, &
+          nsize_aer, &
+          hyswptr_aer, massptr_aer, numptr_aer, waterptr_aer, &
+          name_aer, &
+          dens_aer, &
+          dcen_sect, dcut_sect, dhi_sect, dlo_sect, &
+          hygro_aer, mw_aer, &
+          sigmag_aer, &
+          volumcen_sect, volumcut_sect, volumhi_sect, volumlo_sect, &
+          xcut_atype_md1, xcut_atype_md2
+
+      implicit none
+
+      if (allocated(lun_aer)) deallocate(lun_aer)
+      if (allocated(lun_aer_status)) deallocate(lun_aer_status)
+      if (allocated(aer_output)) deallocate(aer_output)
+      if (allocated(species)) deallocate(species)
+      if (allocated(cnn)) deallocate(cnn)
+      if (allocated(emission)) deallocate(emission)
+      if (allocated(emit)) deallocate(emit)
+      if (allocated(nsize_aer)) deallocate(nsize_aer)
+      if (allocated(ncomp_aer)) deallocate(ncomp_aer)
+      if (allocated(ncomp_plustracer_aer)) deallocate(ncomp_plustracer_aer)
+      if (allocated(mastercompptr_aer)) deallocate(mastercompptr_aer)
+      if (allocated(massptr_aer)) deallocate(massptr_aer)
+      if (allocated(waterptr_aer)) deallocate(waterptr_aer)
+      if (allocated(hyswptr_aer)) deallocate(hyswptr_aer)
+      if (allocated(numptr_aer)) deallocate(numptr_aer)
+      if (allocated(mprognum_aer)) deallocate(mprognum_aer)
+      if (allocated(ibin_of_isize_itype)) deallocate(ibin_of_isize_itype)
+      if (allocated(isize_of_ibin)) deallocate(isize_of_ibin)
+      if (allocated(itype_of_ibin)) deallocate(itype_of_ibin)
+      if (allocated(itype_of_itype_md1md2)) deallocate(itype_of_itype_md1md2)
+      if (allocated(itype_md1_of_itype)) deallocate(itype_md1_of_itype)
+      if (allocated(itype_md2_of_itype)) deallocate(itype_md2_of_itype)
+      if (allocated(dens_aer)) deallocate(dens_aer)
+      if (allocated(mw_aer)) deallocate(mw_aer)
+      if (allocated(hygro_aer)) deallocate(hygro_aer)
+      if (allocated(volumcut_sect)) deallocate(volumcut_sect)
+      if (allocated(volumcen_sect)) deallocate(volumcen_sect)
+      if (allocated(volumlo_sect)) deallocate(volumlo_sect)
+      if (allocated(volumhi_sect)) deallocate(volumhi_sect)
+      if (allocated(dcut_sect)) deallocate(dcut_sect)
+      if (allocated(dcen_sect)) deallocate(dcen_sect)
+      if (allocated(dlo_sect)) deallocate(dlo_sect)
+      if (allocated(dhi_sect)) deallocate(dhi_sect)
+      if (allocated(sigmag_aer)) deallocate(sigmag_aer)
+      if (allocated(xcut_atype_md1)) deallocate(xcut_atype_md1)
+      if (allocated(xcut_atype_md2)) deallocate(xcut_atype_md2)
+      if (allocated(name_aer)) deallocate(name_aer)
+      if (allocated(lptr_so4_aer)) deallocate(lptr_so4_aer)
+      if (allocated(lptr_msa_aer)) deallocate(lptr_msa_aer)
+      if (allocated(lptr_no3_aer)) deallocate(lptr_no3_aer)
+      if (allocated(lptr_cl_aer)) deallocate(lptr_cl_aer)
+      if (allocated(lptr_co3_aer)) deallocate(lptr_co3_aer)
+      if (allocated(lptr_nh4_aer)) deallocate(lptr_nh4_aer)
+      if (allocated(lptr_na_aer)) deallocate(lptr_na_aer)
+      if (allocated(lptr_ca_aer)) deallocate(lptr_ca_aer)
+      if (allocated(lptr_oin_aer)) deallocate(lptr_oin_aer)
+      if (allocated(lptr_oc_aer)) deallocate(lptr_oc_aer)
+      if (allocated(lptr_bc_aer)) deallocate(lptr_bc_aer)
+
+      return
+      end subroutine mosaic_deallocate_memory

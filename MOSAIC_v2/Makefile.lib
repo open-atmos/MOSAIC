@@ -1,0 +1,48 @@
+#######################################################################
+#
+# Builds libmosaic.a and the module files, for linking MOSAIC into a
+# host model such as PartMC. Does the same as compile.sh, without
+# the box-model executable and with any Fortran compiler:
+#
+#   make -f Makefile.lib                      # gfortran
+#   make -f Makefile.lib FC=ftn               # Cray wrapper (PrgEnv-gnu)
+#   make -f Makefile.lib FC=ftn FFLAGS="-O2 -g -fallow-argument-mismatch"
+#
+# Results:  lib/libmosaic.a   and   include/*.mod
+# (so a host model uses -I<this directory>/include and
+#  -L<this directory>/lib -lmosaic; for PartMC's CMake set MOSAIC_HOME to
+#  this directory).
+#
+# The sources are staged into compile/ and built there with ./Makefile.
+# Everything is recompiled each time (the dependencies in ./Makefile are
+# not complete enough for an incremental or a parallel build).
+#
+#######################################################################
+
+ifeq ($(origin FC),default)
+FC = gfortran
+endif
+# -fallow-argument-mismatch is needed by gfortran >= 10 for the ODEPACK
+# sources in solver/; remove it for other compilers
+FFLAGS ?= -O2 -g -fallow-argument-mismatch
+# module_mosaic_support.f90 has to go through the C preprocessor
+FPP = cpp -P -traditional-cpp
+
+.PHONY: lib clean
+.NOTPARALLEL:
+
+lib:
+	mkdir -p compile include lib
+	rm -f compile/*.f90 compile/*.f compile/*.o compile/*.mod compile/libmosaic.a compile/Makefile
+	cp -p datamodules/*.f90 main/*.f90 gas/*.f90 aerosol/*.f90 cloud/*.f90 compile/
+	cp -p solver/*.f compile/
+	rm -f compile/module_mosaic_support.f90
+	$(FPP) main/module_mosaic_support.f90 compile/module_mosaic_support.f90
+	cp -p Makefile compile/
+	$(MAKE) -C compile libmosaic.a COMP="$(FC)" FLAGS="$(FFLAGS)"
+	rm -f include/*.mod lib/libmosaic.a
+	cp -p compile/*.mod include/
+	cp -p compile/libmosaic.a lib/
+
+clean:
+	rm -rf compile include lib

@@ -22,11 +22,11 @@ contains
          nrxn_aer_sl, nsalt, MDRH_T_NUM, jsulf_poor_NUM, jsulf_rich_NUM,                  &!Parameters
          inh4_a, ina_a, ica_a, ico3_a, imsa_a, icl_a, ino3_a, iso4_a,                     & ! TBD
          a_zsr,  b_zsr,  aw_min,                                                          &! RAZ added a_zsr,  b_zsr,  aw_min
-         mosaic_vars_aa_type
+         mosaic_vars_aa_type, mosaic_bin_err_kelvin
 
     use module_data_mosaic_asecthp, only: lunerr
 
-    use module_mosaic_support, only: mosaic_err_mess
+    use module_mosaic_support, only: mosaic_err_mess, mosaic_warn_mess, mosaic_flag_bin
 
 
     implicit none
@@ -417,8 +417,15 @@ contains
        goto 10
     end if
 
-    write(tmp_str,'(a,3i10)') 'mosaic aer_pha_sta iter_kelv fatal err 1', ibin, iter_kelvin, iter_kelvin_state
-    call mosaic_err_mess( tmp_str )   ! write message then abort
+    ! iter_kelvin_state has a value that the code above does not handle. This
+    ! used to stop the program. Now the bin is reported to the host model and
+    ! the current value is kept (state 305 is not one of the states below
+    ! that choose among the bisection points, which may not be set)
+    write(tmp_str,'(a,3i10)') 'mosaic aer_pha_sta iter_kelv bad state', ibin, iter_kelvin, iter_kelvin_state
+    call mosaic_warn_mess( tmp_str )
+    call mosaic_flag_bin( ibin, mosaic_bin_err_kelvin )
+    iter_kelvin_state = 305
+    goto 90
 
 
     ! kelvin iterations completed
@@ -575,7 +582,15 @@ contains
     endif
 
   ! now diagnose MDRH
-    if(jsalt_dum .eq. 0)then			! no salts or acids are present ! 9/3/2015 RAZ: updated algorithm for jsalt_dum = 0
+    ! The excess-sulfate case is tested first (as in MOSAIC v1): H2SO4 and MSA are
+    ! not counted in jsalt_dum, so an un-neutralised acid particle (0 <= XT < 1)
+    ! with no salts must not be taken for a particle without electrolytes and
+    ! made a dry solid.  XT = 0 (no cations at all) belongs to this case too,
+    ! hence .ge. as in v1: it has no salts (jsalt_dum = 0), so with .gt. it
+    ! would go to the next branch and be made a dry solid.
+    if(XT .lt. 1. .and. XT .ge. 0.0)then  	! excess sulfate, always liquid, MDRH=0.0
+       MDRH(ibin) = 0.0
+    elseif(jsalt_dum .eq. 0)then		! no salts or acids are present ! 9/3/2015 RAZ: updated algorithm for jsalt_dum = 0
 
        CRH = 0.0
        MDRH(ibin) = 0.0
@@ -587,8 +602,6 @@ contains
         electrolyte,aer,kappa_nonelectro,num_a,mass_dry_a,mass_soluble_a,aH2O,molality0)
        return
 
-    elseif(XT .lt. 1. .and. XT .gt. 0.0)then  	! excess sulfate, always liquid, MDRH=0.0
-       MDRH(ibin) = 0.0
     elseif(XT .ge. 2.0 .or. XT .lt. 0.0)then  	! sulfate poor
        j_index = jsulf_poor(jsalt_dum)          ! 9/3/2015 RAZ
        MDRH(ibin) = MDRH_T(j_index)
@@ -803,10 +816,39 @@ contains
     else
        XT   = -1.0
     endif
+    call snap_XT(XT)   ! XT within roundoff of 2 or 1 -> 2 or 1
 
 
     return
   end subroutine calculate_XT
+
+
+
+  !***********************************************************************
+  ! sets the sulfate ratio XT to exactly 2 or 1 when it is within a relative
+  ! xt_snap_rtol (module_data_mosaic_aero) of that regime boundary, so that a
+  ! neutral (or exactly bisulfate) particle whose ratio is off by roundoff
+  ! gets the same regime in every routine that tests XT (MESA,
+  ! compute_activities, ions_to_electrolytes, MESA_estimate_eleliquid,
+  ! form_electrolytes, conform_electrolytes, and the ASTEM routines that
+  ! use their XT).  Applied wherever XT is computed from the ions.
+  !-----------------------------------------------------------------------
+  subroutine snap_XT(XT)
+    use module_data_mosaic_aero, only: r8, xt_snap_rtol
+
+    implicit none
+
+    ! subr arguments
+    real(r8), intent(inout) :: XT
+
+    if(abs(XT - 2.0_r8) .le. 2.0_r8*xt_snap_rtol)then
+       XT = 2.0_r8
+    elseif(abs(XT - 1.0_r8) .le. xt_snap_rtol)then
+       XT = 1.0_r8
+    endif
+
+    return
+  end subroutine snap_XT
 
 
 
@@ -1178,6 +1220,7 @@ contains
 
 
     mass_dry_a(ibin) = 0.0
+    vol_dry_a(ibin)  = 0.0   ! was not reset: the sum below started from the old value (in cc/cc)
 
     aer_H = (2.*aer(iso4_a,jtotal,ibin) +   &
          aer(ino3_a,jtotal,ibin) +   &
@@ -2178,7 +2221,9 @@ contains
 
     use module_data_mosaic_aero, only: r8,nbin_a_max,naer,nelectrolyte,nsalt,      &!Parameters
          jsolid, mYES, xhyst_up_crustal_thresh,                                    &!Parameters
-         mno,ioin_a,jcaso4,jcaco3         !TBD
+         mno,ioin_a,jcaso4,jcaco3,                                                 &!TBD
+         xhyst_up_crustal_thresh_partmc
+    use module_data_mosaic_main, only: m_partmc_mosaic
 
     implicit none
 
@@ -2196,7 +2241,7 @@ contains
     ! local variables
     integer je, js, iaer
     real(r8) :: mass_solid, mass_solid_salt,frac_solid, XT, H_ion,   &
-         crustal_solids, sumflux
+         crustal_solids, sumflux, crustal_thresh
 
 
     idissolved = mno             ! default = not completely dissolved
@@ -2261,9 +2306,16 @@ contains
                      electrolyte(jcaso4,jsolid,ibin)*mw_electrolyte(jcaso4) +  &
                      aer(ioin_a,jsolid,ibin)*mw_aer_mac(ioin_a)
 
+    ! PartMC: each bin is one particle (see module_data_mosaic_aero)
+    if (m_partmc_mosaic > 0) then
+       crustal_thresh = xhyst_up_crustal_thresh_partmc
+    else
+       crustal_thresh = xhyst_up_crustal_thresh
+    endif
+
 !   if(sumflux .eq. 0.0 .and. crustal_solids .eq. 0.0)then
     if ( sumflux .eq. 0.0 .and. &
-         crustal_solids .le. xhyst_up_crustal_thresh*(mass_dry_a(ibin)*1.0e15) ) then
+         crustal_solids .le. crustal_thresh*(mass_dry_a(ibin)*1.0e15) ) then
        ! crustal_solids is ng/m^3, mass_dry_a is g/cm^3
        idissolved = myes
     endif
@@ -2444,6 +2496,7 @@ contains
     else
        XT   = -1.0
     endif
+    call snap_XT(XT)   ! XT within roundoff of 2 or 1 -> 2 or 1
 
 
 
@@ -2749,7 +2802,7 @@ contains
          xdum, dum, cat_net
     real(r8) :: nc(ncation), na(nanion)
     real(r8) :: dum_ca, dum_no3, dum_cl, cano3, cacl2
-    character(len=100) :: tmp_str
+    character(len=200) :: tmp_str
 
     !nc(:) = 0.0_r8!BSINGH - initialized to zero
 
@@ -3837,6 +3890,7 @@ contains
     else
        XT   = -1.0
     endif
+    call snap_XT(XT)   ! XT within roundoff of 2 or 1 -> 2 or 1
 
 
 
@@ -5377,6 +5431,7 @@ contains
     else
        XT   = -1.0
     endif
+    call snap_XT(XT)   ! XT within roundoff of 2 or 1 -> 2 or 1
 
 
 !   if(XT .ge. 1.9999 .or. XT.lt.0.)then ! RAZ 11/10/2014
