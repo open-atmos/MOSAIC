@@ -1379,10 +1379,9 @@ contains
           electrolyte(js,jsolid,ibin) = (   &
                (electrolyte(js,jsolid,ibin))  +   &
                (hsalt(js)) * (flux_sl(js)) )
-          ! A solid salt is never negative.  MESA_estimate_eleliquid
-          ! can give a negative eleliquid(js) (e.g. Na2SO4 = Na - SO4 in the
-          ! sulfate-rich domain), then hsalt(js) < 0 and a precipitating salt
-          ! (flux_sl > 0) lost solid, to below zero.
+          ! A solid salt is never negative.  This is a safeguard: a negative
+          ! eleliquid(js) would make hsalt(js) < 0, and a precipitating salt
+          ! (flux_sl > 0) would lose solid, to below zero.
           electrolyte(js,jsolid,ibin) = max(0.0d0, electrolyte(js,jsolid,ibin))
        enddo
        
@@ -2450,7 +2449,8 @@ contains
     endif
 
     ! remove negative concentrations, if any
-    ! This was commented out in v2 (EFFI); MOSAIC v1 has it.  MESA_PTC
+    ! This is active in mosaic_box.21 (compdyn MOSAIC v1); mosaic_box.25 (MOSAIC_v1
+    ! in this repository) and v2 have it commented out (EFFI).  MESA_PTC
     ! sets aer(liquid) = aer(total) - aer(solid), which can be negative.  With a
     ! negative liquid Ca or SO4, form_caso4 below gave a negative CaSO4 and the
     ! "transfer to the solid phase" then made aer(solid) of Ca and SO4 negative
@@ -3018,7 +3018,11 @@ contains
 
        if(store(iso4_a).eq.0.0)goto 10
 
-       XT_d  = XT
+       ! ratio of the cations left for sulfate after msa has taken its share, as in
+       ! ions_to_electrolytes and form_electrolytes (XT itself counts msa; without
+       ! msa the two are the same)
+       XT_d  = (store(inh4_a) + store(ina_a) + 2.*store(ica_a))/store(iso4_a)
+       call snap_XT(XT_d)
        XNa_d = 1. + 0.5*store(ina_a)/store(iso4_a)
        xdum = store(iso4_a) - store(inh4_a)
 
@@ -3871,8 +3875,9 @@ contains
     real(r8) :: store(naer)
 
     ! remove negative concentrations, if any
-    ! As in MOSAIC v1 (commented out in v2, EFFI), but only for the
-    ! solid and liquid phases: the total amounts are not changed here
+    ! As in compdyn mosaic_box.21 (commented out in mosaic_box.25 and v2,
+    ! EFFI), but only for the solid and liquid phases: the total amounts are
+    ! not changed here
     if(jp .ne. jtotal)then
        do i=1,naer
           aer(i,jp,ibin) = max(0.0d0, aer(i,jp,ibin))
@@ -5393,7 +5398,7 @@ contains
   subroutine conform_electrolytes(jp,ibin,XT,aer,gas,electrolyte,total_species,tot_cl_in)
 
     use module_data_mosaic_aero, only: r8,naer,nbin_a_max,           &
-         ngas_aerchtot, ngas_volatile, nelectrolyte, jtotal,         &
+         ngas_aerchtot, ngas_volatile, nelectrolyte,                 &
          imsa_a,iso4_a,ica_a,ina_a,inh4_a,ino3_a,icl_a,ico3_a
 
     implicit none
@@ -5412,13 +5417,9 @@ contains
     real(r8) :: store(naer)
 
     ! remove negative concentrations, if any
-    ! As in MOSAIC v1 (commented out in v2, EFFI), but only for the
-    ! solid and liquid phases: the total amounts are not changed here
-    if(jp .ne. jtotal)then
-       do i=1,naer
-          aer(i,jp,ibin) = max(0.0d0, aer(i,jp,ibin))
-       enddo
-    endif
+    !      do i=1,naer
+    !      aer(i,jp,ibin) = max(0.0d0, aer(i,jp,ibin))    ! EFFI
+    !      enddo
 
 
     !      call calculate_XT(ibin,jp,XT,aer)      ! EFFI
