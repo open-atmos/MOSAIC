@@ -1066,8 +1066,9 @@ subroutine ASTEM_update_phase_eqblm(ibin, jaerosolstate,       &
     ! The excess-sulfate case is tested first (as in MOSAIC v1): H2SO4 and MSA are
     ! not counted in jsalt_dum, so an un-neutralised acid particle (0 <= XT < 1)
     ! with no salts must not be taken for a particle without electrolytes and
-    ! made a dry solid.  XT = 0 (no cations at all) belongs to this case too
-    ! (v1: XT .ge. 0.); with XT .gt. 0. it would index jsulf_rich(0).
+    ! made a dry solid.  XT = 0 (no cations at all) belongs to this case too,
+    ! hence .ge. as in v1: it has no salts (jsalt_dum = 0), so with .gt. it
+    ! would go to the next branch and be made a dry solid.
     if(XT .lt. 1. .and. XT .ge. 0.0)then  	! excess sulfate, always liquid, MDRH=0.0
        MDRH(ibin) = 0.0
     elseif(jsalt_dum .eq. 0)then		! no salts or acids are present ! 9/3/2015 RAZ: updated algorithm for jsalt_dum = 0
