@@ -2802,6 +2802,8 @@ contains
          xdum, dum, cat_net
     real(r8) :: nc(ncation), na(nanion)
     real(r8) :: dum_ca, dum_no3, dum_cl, cano3, cacl2
+    real(r8) :: na_liq, nh4_liq, so4_liq
+    real(r8), parameter :: frac_min = 0.2_r8   ! smallest share of the dissolved ions, see below
     character(len=200) :: tmp_str
 
     !nc(:) = 0.0_r8!BSINGH - initialized to zero
@@ -3087,7 +3089,25 @@ contains
     !---------------------------------------------------------
 
 
-10  return
+    ! The amounts above only set the step size in MESA_PTC.  They give msa its
+    ! cations first, but the activities use all the dissolved na and nh4, so a
+    ! sulfate salt can still be supersaturated when nothing is left for it; the
+    ! steps then went to zero before equilibrium was reached.  So with msa, use at
+    ! least a fraction of what the dissolved ions allow.  With 0.2 these minimum
+    ! steps of the five salts together cannot use more so4 than is dissolved
+    ! (5 * 0.2 * max alpha_salt of 0.9 = 0.9).
+10  if (icase .eq. 2 .and. aer(imsa_a,jliquid,ibin) .gt. 0.0_r8) then
+       na_liq  = aer(ina_a, jliquid,ibin)
+       nh4_liq = aer(inh4_a,jliquid,ibin)
+       so4_liq = aer(iso4_a,jliquid,ibin)
+       eleliquid(jna2so4)  = max(eleliquid(jna2so4),  frac_min*min(0.5_r8*na_liq, so4_liq))
+       eleliquid(jnahso4)  = max(eleliquid(jnahso4),  frac_min*min(na_liq, so4_liq))
+       eleliquid(jnh4so4)  = max(eleliquid(jnh4so4),  frac_min*min(0.5_r8*nh4_liq, so4_liq))
+       eleliquid(jnh4hso4) = max(eleliquid(jnh4hso4), frac_min*min(nh4_liq, so4_liq))
+       eleliquid(jlvcite)  = max(eleliquid(jlvcite),  frac_min*min(nh4_liq/3.0_r8, 0.5_r8*so4_liq))
+    endif
+
+    return
   end subroutine MESA_estimate_eleliquid
 
 
