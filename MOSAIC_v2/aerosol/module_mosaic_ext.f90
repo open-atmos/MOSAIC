@@ -1379,6 +1379,10 @@ contains
           electrolyte(js,jsolid,ibin) = (   &
                (electrolyte(js,jsolid,ibin))  +   &
                (hsalt(js)) * (flux_sl(js)) )
+          ! A solid salt is never negative.  This is a safeguard: a negative
+          ! eleliquid(js) would make hsalt(js) < 0, and a precipitating salt
+          ! (flux_sl > 0) would lose solid, to below zero.
+          electrolyte(js,jsolid,ibin) = max(0.0d0, electrolyte(js,jsolid,ibin))
        enddo
        
        
@@ -2445,9 +2449,15 @@ contains
     endif
 
     ! remove negative concentrations, if any
-    !      do iaer = 1, naer
-    !        aer(iaer,jp,ibin) = max(0.0d0, aer(iaer,jp,ibin))    ! EFFI
-    !      enddo
+    ! This is active in mosaic_box.21 (compdyn MOSAIC v1); mosaic_box.25 (MOSAIC_v1
+    ! in this repository) and v2 have it commented out (EFFI).  MESA_PTC
+    ! sets aer(liquid) = aer(total) - aer(solid), which can be negative.  With a
+    ! negative liquid Ca or SO4, form_caso4 below gave a negative CaSO4 and the
+    ! "transfer to the solid phase" then made aer(solid) of Ca and SO4 negative
+    ! and created the same amount of the other ion in the liquid phase.
+    do iaer = 1, naer
+       aer(iaer,jp,ibin) = max(0.0d0, aer(iaer,jp,ibin))
+    enddo
 
 
     ! first transfer caso4 from liquid to solid phase (caco3 should not be present here)
@@ -3008,7 +3018,11 @@ contains
 
        if(store(iso4_a).eq.0.0)goto 10
 
-       XT_d  = XT
+       ! ratio of the cations left for sulfate after msa has taken its share, as in
+       ! ions_to_electrolytes and form_electrolytes (XT itself counts msa; without
+       ! msa the two are the same)
+       XT_d  = (store(inh4_a) + store(ina_a) + 2.*store(ica_a))/store(iso4_a)
+       call snap_XT(XT_d)
        XNa_d = 1. + 0.5*store(ina_a)/store(iso4_a)
        xdum = store(iso4_a) - store(inh4_a)
 
@@ -3423,7 +3437,9 @@ contains
     real(r8), intent(inout), dimension(naer) :: store
     real(r8), intent(inout), dimension(nelectrolyte,3,nbin_a_max) :: electrolyte
 
-    electrolyte(jcaso4,jp,ibin) = min(store(ica_a),store(iso4_a))
+    ! Never a negative amount (form_caso4 is the first to use the
+    ! Ca and SO4 amounts, which may come in negative)
+    electrolyte(jcaso4,jp,ibin) = max(0.d0, min(store(ica_a),store(iso4_a)))
     store(ica_a)  = ( (store(ica_a)) -   &
          (electrolyte(jcaso4,jp,ibin)) )
     store(iso4_a) = ( (store(iso4_a)) -   &
@@ -3446,7 +3462,7 @@ contains
     real(r8), intent(inout), dimension(naer) :: store
     real(r8), intent(inout), dimension(nelectrolyte,3,nbin_a_max) :: electrolyte
 
-    electrolyte(jcamsa2,jp,ibin) = min(store(ica_a),0.5*store(imsa_a))
+    electrolyte(jcamsa2,jp,ibin) = max(0.d0, min(store(ica_a),0.5*store(imsa_a)))   ! never negative
     store(ica_a)  = ( (store(ica_a)) -   &
          (electrolyte(jcamsa2,jp,ibin)) )
     store(imsa_a) = ( (store(imsa_a)) -   &
@@ -3840,7 +3856,7 @@ contains
   !-----------------------------------------------------------------------
   subroutine form_electrolytes(jp,ibin,XT,aer,gas,electrolyte,total_species,tot_cl_in)
     use module_data_mosaic_aero, only: r8,naer,nbin_a_max,           &
-         ngas_aerchtot,ngas_volatile,nelectrolyte,jsolid,            &
+         ngas_aerchtot,ngas_volatile,nelectrolyte,jsolid,jtotal,     &
          imsa_a,iso4_a,ica_a,ina_a,inh4_a,ino3_a,icl_a,ico3_a
 
     implicit none
@@ -3859,9 +3875,14 @@ contains
     real(r8) :: store(naer)
 
     ! remove negative concentrations, if any
-    !      do i=1,naer
-    !        aer(i,jp,ibin) = max(0.0d0, aer(i,jp,ibin))  ! EFFI
-    !      enddo
+    ! As in compdyn mosaic_box.21 (commented out in mosaic_box.25 and v2,
+    ! EFFI), but only for the solid and liquid phases: the total amounts are
+    ! not changed here
+    if(jp .ne. jtotal)then
+       do i=1,naer
+          aer(i,jp,ibin) = max(0.0d0, aer(i,jp,ibin))
+       enddo
+    endif
 
 
     !      call calculate_XT(ibin,jp,XT,aer)      ! EFFI
@@ -4020,8 +4041,8 @@ contains
     integer, intent(in) :: jp, ibin
     real(r8), intent(inout), dimension(naer) :: store(naer)
     real(r8), intent(inout), dimension(nelectrolyte,3,nbin_a_max) :: electrolyte
-    electrolyte(jna2so4,jp,ibin) = min(.5*store(ina_a),   &
-         store(iso4_a))
+    electrolyte(jna2so4,jp,ibin) = max(0.d0, min(.5*store(ina_a),   &
+         store(iso4_a)))   ! never negative
     store(ina_a) =( (store(ina_a)) -   &
          (2.*electrolyte(jna2so4,jp,ibin)) )
     store(iso4_a)=( (store(iso4_a)) -   &
@@ -4045,8 +4066,8 @@ contains
     real(r8), intent(inout), dimension(naer) :: store
     real(r8), intent(inout), dimension(nelectrolyte,3,nbin_a_max) :: electrolyte
 
-    electrolyte(jnahso4,jp,ibin) = min(store(ina_a),   &
-         store(iso4_a))
+    electrolyte(jnahso4,jp,ibin) = max(0.d0, min(store(ina_a),   &
+         store(iso4_a)))   ! never negative
     store(ina_a)  = ( (store(ina_a)) -   &
          (electrolyte(jnahso4,jp,ibin)) )
     store(iso4_a) = ( (store(iso4_a)) -   &
@@ -4069,8 +4090,8 @@ contains
     real(r8), intent(inout), dimension(naer)  :: store
     real(r8), intent(inout), dimension(nelectrolyte,3,nbin_a_max) :: electrolyte
 
-    electrolyte(jnamsa,jp,ibin) = min(store(ina_a),   &
-         store(imsa_a))
+    electrolyte(jnamsa,jp,ibin) = max(0.d0, min(store(ina_a),   &
+         store(imsa_a)))   ! never negative
     store(ina_a)  = ( (store(ina_a)) -   &
          (electrolyte(jnamsa,jp,ibin)) )
     store(imsa_a) = ( (store(imsa_a)) -   &
@@ -4093,7 +4114,7 @@ contains
     real(r8), intent(inout), dimension(naer) :: store
     real(r8), intent(inout), dimension(nelectrolyte,3,nbin_a_max) :: electrolyte
 
-    electrolyte(jnano3,jp,ibin)=min(store(ina_a),store(ino3_a))
+    electrolyte(jnano3,jp,ibin)=max(0.d0, min(store(ina_a),store(ino3_a)))   ! never negative
     store(ina_a)  = ( (store(ina_a)) -   &
          (electrolyte(jnano3,jp,ibin)) )
     store(ino3_a) = ( (store(ino3_a)) -   &
@@ -4116,7 +4137,7 @@ contains
     real(r8), intent(inout), dimension(naer) :: store
     real(r8), intent(inout), dimension(nelectrolyte,3,nbin_a_max) :: electrolyte
 
-    electrolyte(jcano3,jp,ibin) = min(store(ica_a),0.5*store(ino3_a))
+    electrolyte(jcano3,jp,ibin) = max(0.d0, min(store(ica_a),0.5*store(ino3_a)))   ! never negative
 
     store(ica_a)  = ( (store(ica_a)) -   &
          (electrolyte(jcano3,jp,ibin)) )
@@ -4141,7 +4162,7 @@ contains
     real(r8), intent(inout), dimension(naer) :: store
     real(r8), intent(inout), dimension(nelectrolyte,3,nbin_a_max) :: electrolyte
 
-    electrolyte(jcacl2,jp,ibin) = min(store(ica_a),0.5*store(icl_a))
+    electrolyte(jcacl2,jp,ibin) = max(0.d0, min(store(ica_a),0.5*store(icl_a)))   ! never negative
 
     store(ica_a)  = ( (store(ica_a)) -   &
          (electrolyte(jcacl2,jp,ibin)) )
@@ -4241,8 +4262,8 @@ contains
     real(r8), intent(inout), dimension(naer) :: store
     real(r8), intent(inout), dimension(nelectrolyte,3,nbin_a_max) :: electrolyte
 
-    electrolyte(jnh4so4,jp,ibin)= min(.5*store(inh4_a),   &
-         store(iso4_a))
+    electrolyte(jnh4so4,jp,ibin)= max(0.d0, min(.5*store(inh4_a),   &
+         store(iso4_a)))   ! never negative
     store(inh4_a)= ( (store(inh4_a)) -   &
          (2.*electrolyte(jnh4so4,jp,ibin)) )
     store(iso4_a)= ( (store(iso4_a)) -   &
@@ -4265,8 +4286,8 @@ contains
     real(r8), intent(inout), dimension(naer) :: store
     real(r8), intent(inout), dimension(nelectrolyte,3,nbin_a_max) :: electrolyte
 
-    electrolyte(jnh4hso4,jp,ibin) = min(store(inh4_a),   &
-         store(iso4_a))
+    electrolyte(jnh4hso4,jp,ibin) = max(0.d0, min(store(inh4_a),   &
+         store(iso4_a)))   ! never negative
     store(inh4_a)= ( (store(inh4_a)) -   &
          (electrolyte(jnh4hso4,jp,ibin)) )
     store(iso4_a)= ( (store(iso4_a)) -   &
@@ -4289,8 +4310,8 @@ contains
     real(r8), intent(inout), dimension(naer) :: store
     real(r8), intent(inout), dimension(nelectrolyte,3,nbin_a_max) :: electrolyte
 
-    electrolyte(jnh4msa,jp,ibin) = min(store(inh4_a),   &
-         store(imsa_a))
+    electrolyte(jnh4msa,jp,ibin) = max(0.d0, min(store(inh4_a),   &
+         store(imsa_a)))   ! never negative
     store(inh4_a) = ( (store(inh4_a)) -   &
          (electrolyte(jnh4msa,jp,ibin)) )
     store(imsa_a) = ( (store(imsa_a)) -   &
@@ -4313,8 +4334,8 @@ contains
     real(r8), intent(inout), dimension(naer) :: store
     real(r8), intent(inout), dimension(nelectrolyte,3,nbin_a_max) :: electrolyte
 
-    electrolyte(jnh4cl,jp,ibin) = min(store(inh4_a),   &
-         store(icl_a))
+    electrolyte(jnh4cl,jp,ibin) = max(0.d0, min(store(inh4_a),   &
+         store(icl_a)))   ! never negative
     store(inh4_a) = ( (store(inh4_a)) -   &
          (electrolyte(jnh4cl,jp,ibin)) )
     store(icl_a)  = ( (store(icl_a)) -   &
@@ -4337,8 +4358,8 @@ contains
     real(r8), intent(inout), dimension(naer) :: store
     real(r8), intent(inout), dimension(nelectrolyte,3,nbin_a_max) :: electrolyte
 
-    electrolyte(jnh4no3,jp,ibin) = min(store(inh4_a),   &
-         store(ino3_a))
+    electrolyte(jnh4no3,jp,ibin) = max(0.d0, min(store(inh4_a),   &
+         store(ino3_a)))   ! never negative
     store(inh4_a) = ( (store(inh4_a)) -   &
          (electrolyte(jnh4no3,jp,ibin)) )
     store(ino3_a) = ( (store(ino3_a)) -   &
